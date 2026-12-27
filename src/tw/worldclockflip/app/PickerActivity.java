@@ -47,7 +47,12 @@ public class PickerActivity extends Activity {
         loading = findViewById(R.id.picker_loading);
         status = findViewById(R.id.picker_status);
 
-        adapter = new ArrayAdapter<Store.City>(this, R.layout.item_picker, results) {
+        // Must pass the TextView id: the 3-arg ArrayAdapter constructor
+        // assumes the layout root itself is a TextView and casts it,
+        // crashing with ClassCastException on the LinearLayout root
+        // of item_picker.xml as soon as the list renders.
+        adapter = new ArrayAdapter<Store.City>(this, R.layout.item_picker,
+                R.id.picker_item_text, results) {
             @Override
             public View getView(int pos, View convert, ViewGroup parent) {
                 View v = super.getView(pos, convert, parent);

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Decor drawables are referenced from the generated static map
+     (DecorRes.java); keep them all if shrinkResources is ever on. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/decor_*" />

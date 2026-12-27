@@ -69,9 +69,12 @@ public class WidgetProvider extends AppWidgetProvider {
 
     static class Sky {
         int bg; boolean dark; int decor; boolean showSun; double sunFrac;
-        Sky(int bg, boolean dark, int decor, boolean showSun, double sunFrac) {
+        String decorKey;
+        Sky(int bg, boolean dark, int decor, boolean showSun, double sunFrac,
+            String decorKey) {
             this.bg = bg; this.dark = dark; this.decor = decor;
             this.showSun = showSun; this.sunFrac = sunFrac;
+            this.decorKey = decorKey;
         }
     }
 
@@ -226,36 +229,36 @@ public class WidgetProvider extends AppWidgetProvider {
         else if (day) state = WeatherState.CLEAR_DAY;
         else state = WeatherState.CLEAR_NIGHT;
 
-        int decor;
+        String decorKey;
         switch (state) {
-            case AURORA: decor = R.drawable.decor_aurora; break;
-            case HAIL: decor = R.drawable.decor_hail; break;
-            case STORM: decor = R.drawable.decor_storm; break;
-            case SNOW: decor = R.drawable.decor_snow; break;
-            case RAINBOW: decor = R.drawable.decor_rainbow; break;
-            case HEAVY_RAIN: decor = R.drawable.decor_rain_heavy; break;
-            case RAIN: decor = (precip >= 1f || rainProb >= 75)
-                    ? R.drawable.decor_rain_heavy
+            case AURORA: decorKey = "aurora"; break;
+            case HAIL: decorKey = "hail"; break;
+            case STORM: decorKey = "storm"; break;
+            case SNOW: decorKey = "snow"; break;
+            case RAINBOW: decorKey = "rainbow"; break;
+            case HEAVY_RAIN: decorKey = "rain_heavy"; break;
+            case RAIN: decorKey = (precip >= 1f || rainProb >= 75)
+                    ? "rain_heavy"
                     : (precip >= 0 && precip < 0.2f && rainProb >= 0 && rainProb < 40)
-                            ? R.drawable.decor_rain_light : R.drawable.decor_rain;
+                            ? "rain_light" : "rain";
                 break;
-            case DRIZZLE: decor = R.drawable.decor_drizzle; break;
-            case FOG: decor = R.drawable.decor_fog; break;
-            case FROST: decor = R.drawable.decor_frost; break;
-            case HEAT: decor = R.drawable.decor_heat; break;
-            case WINDY: decor = R.drawable.decor_wind; break;
-            case CLOUDY: decor = R.drawable.decor_clouds; break;
-            case CLEAR_DAY: decor = R.drawable.decor_sun; break;
-            case CLEAR_NIGHT: decor = phase == Phase.DEEP_NIGHT
-                    ? R.drawable.decor_stars_dense : R.drawable.decor_moon_stars;
+            case DRIZZLE: decorKey = "drizzle"; break;
+            case FOG: decorKey = "fog"; break;
+            case FROST: decorKey = "frost"; break;
+            case HEAT: decorKey = "heat"; break;
+            case WINDY: decorKey = "wind"; break;
+            case CLOUDY: decorKey = "clouds"; break;
+            case CLEAR_DAY: decorKey = "sun"; break;
+            case CLEAR_NIGHT: decorKey = phase == Phase.DEEP_NIGHT
+                    ? "stars_dense" : "moon_stars";
                 break;
-            default: decor = 0; break;
+            default: decorKey = "clouds"; break;
         }
         // Explicit: every current state carries its own decor, so the
         // travelling sun dot stays off (no double layer, and never on
         // rainbow/fog/hail/clear-night cards).
         boolean showSun = false;
-        return new Sky(bg, dark, decor, showSun, sunFrac);
+        return new Sky(bg, dark, 0, showSun, sunFrac, decorKey);
     }
 
     /**
@@ -859,15 +862,23 @@ public class WidgetProvider extends AppWidgetProvider {
         // Weather texture overlay; rain/snow/drizzle/hail drift a pixel
         // each minute tick so the card feels alive, not pasted on.
         int decorId = id("c" + idx + "_decor");
-        if (sky.decor != 0) {
-            rv.setImageViewResource(decorId, sky.decor);
+        if (sky.decorKey != null) {
+            // Custom decor wins; missing categories fall back to the
+            // selected built-in style. Custom bitmaps are pre-sized
+            // 180x96 so three cards stay far under the binder limit.
+            android.graphics.Bitmap custom =
+                    DecorManager.customBitmap(ctx, sky.decorKey);
+            if (custom != null) {
+                rv.setImageViewBitmap(decorId, custom);
+            } else {
+                rv.setImageViewResource(decorId,
+                        DecorManager.builtinRes(ctx, sky.decorKey));
+            }
             rv.setViewVisibility(decorId, View.VISIBLE);
-            boolean drift = sky.decor == R.drawable.decor_rain
-                    || sky.decor == R.drawable.decor_rain_light
-                    || sky.decor == R.drawable.decor_rain_heavy
-                    || sky.decor == R.drawable.decor_snow
-                    || sky.decor == R.drawable.decor_drizzle
-                    || sky.decor == R.drawable.decor_hail;
+            boolean drift = sky.decorKey.startsWith("rain")
+                    || sky.decorKey.equals("snow")
+                    || sky.decorKey.equals("drizzle")
+                    || sky.decorKey.equals("hail");
             int off = drift ? new int[]{0, 1, 2, 1}[t.getMinute() % 4] : 0;
             int offPx = dpToPx(ctx, off);
             rv.setViewPadding(id("c" + idx + "_decorbox"), 0, offPx, offPx, 0);

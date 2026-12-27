@@ -17,7 +17,7 @@
 • Tap a city card → choose any city
 • In Taiwan: 2 cards. Abroad: 3 cards, Taiwan first
 
-Allow location once so the top section shows your local weather.</string>
+Decor style and custom weather images: use the button below.\n\nAllow location once so the top section shows your local weather.</string>
     <string name="main_btn_location">Allow location permission</string>
     <string name="main_btn_card1">Change card 1 city</string>
     <string name="main_btn_card2">Change card 2 city</string>
@@ -42,4 +42,29 @@ Allow location once so the top section shows your local weather.</string>
     <string name="update_installing">Installing update…</string>
     <string name="update_install_failed">Install failed</string>
     <string name="update_success">Updated successfully</string>
+    <string name="main_btn_decor">Decor style &amp; custom images</string>
+    <string name="decor_title">Decor Style</string>
+    <string name="decor_help">Tap a style to apply it to the city cards. Custom images you import always win over the built-in style, category by category.</string>
+    <string name="decor_applied">Applied: %1$s</string>
+    <string name="decor_custom_title">Custom decor</string>
+    <string name="decor_custom_help">Import a transparent PNG or WebP per weather type (suggested 1080×576, decor in the top-right, city-name area clear). Missing types keep the built-in style.</string>
+    <string name="decor_advanced">Advanced (optional)</string>
+    <string name="decor_custom">custom</string>
+    <string name="decor_import">Import</string>
+    <string name="decor_replace">Replace</string>
+    <string name="decor_reset">Reset</string>
+    <string name="decor_import_pack">Import style pack (.zip)</string>
+    <string name="decor_export_pack">Export my decor pack</string>
+    <string name="decor_clear_all">Clear all custom decor</string>
+    <string name="decor_clear">Clear</string>
+    <string name="decor_clear_all_confirm">Remove every custom decor image and go back to the built-in style?</string>
+    <string name="decor_importing">Importing pack…</string>
+    <string name="decor_pack_applied">Style pack applied: %1$d image(s)</string>
+    <string name="decor_too_large">That file is too large (image max 2 MB, pack max 10 MB).</string>
+    <string name="decor_edit_title">Custom decor: %1$s</string>
+    <string name="decor_edit_help">Drag to move, pinch to scale. Keep the decor inside the red frame and the city-name zone (green) clear.</string>
+    <string name="decor_opacity">Opacity %1$d%%</string>
+    <string name="decor_apply">Apply</string>
+    <string name="decor_applied_custom">Custom decor applied</string>
+    <string name="decor_import_failed">Import failed. Try another transparent PNG or WebP.</string>
 </resources>

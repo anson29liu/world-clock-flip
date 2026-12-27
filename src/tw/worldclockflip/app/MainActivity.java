@@ -25,6 +25,9 @@ public class MainActivity extends Activity {
         card1.setOnClickListener(v -> openPicker(1));
         Button card2 = findViewById(R.id.main_btn_card2);
         card2.setOnClickListener(v -> openPicker(2));
+        Button decor = findViewById(R.id.main_btn_decor);
+        decor.setOnClickListener(v -> startActivity(
+                new Intent(this, DecorActivity.class)));
         Button refresh = findViewById(R.id.main_btn_refresh);
         refresh.setOnClickListener(v -> {
             WidgetProvider.requestUpdate(this, true);

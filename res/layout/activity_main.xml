@@ -24,6 +24,9 @@
     <Button android:id="@+id/main_btn_card2"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginBottom="12dp" android:text="@string/main_btn_card2" />
+    <Button android:id="@+id/main_btn_decor"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp" android:text="@string/main_btn_decor" />
     <Button android:id="@+id/main_btn_refresh"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginBottom="12dp" android:text="@string/main_btn_refresh" />

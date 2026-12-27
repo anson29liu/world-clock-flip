@@ -80,6 +80,26 @@
 - **出國**：落地後本地時間自動跟著當地走，卡片自動變 3 張
   （台灣第一張）。若剛落地還沒抓到定位，可能先以時區判斷，
   抓到定位後自動修正。
+
+- **裝飾風格**：開啟 App 按「Decor style & custom images」→
+  十種內建風格（原版組合／鮮明／極淡／細線／水彩暈染／霓虹夜光／
+  剪紙拼貼／漸層光暈／點陣粒子／日系手繪，預設手繪）點選即套用，
+  widget 立即更新並記住選擇。
+- **自訂裝飾圖**：同一頁下方逐天氣類別匯入自己的圖
+  （晴／多雲／雨／毛毛雨／雪／雷雨／冰雹／霧／熱浪／風／彩虹／
+  極光／月夜／霜，進階小雨／大雨／星空可選）。
+  規則：透明背景 PNG 或 WebP（以檔頭 magic bytes 驗證，JPG/GIF/BMP/SVG/PDF
+  與副檔名造假都會被拒絕並說明；透明像素 ≥10% 且四角/邊緣須透明）、單檔 ≤2 MB、
+  建議 1080×576、裝飾主體放右上、城市名區留空；
+  匯入時有安全區裁切頁（拖曳／縮放、紅框裝飾區、綠框城市名淨空、
+  不透明度 30–100%）。自訂圖優先於內建風格，缺圖類別自動用
+  目前內建風格；每類可單獨 Reset，也可一鍵清除全部。
+- **風格包分享**：「Export my decor pack」匯出 zip 經系統分享傳給朋友；
+  對方「Import style pack (.zip)」匯入即套用。zip ≤10 MB，
+  內含 decor_rain.png、decor_snow.webp 等檔名對應圖，
+  可選 manifest.json（name／opacity／files 對應表）；
+  未知類別忽略，路徑穿越、重複 entry、非圖片檔整包拒絕；
+  entry ≤40、解壓後總量 ≤20 MB（zip bomb 防護），寫入路徑一律由白名單類別自組。
 - **檢查更新**：開啟 App 會自動檢查一次，也可按
   「Check for updates」手動檢查。
 
@@ -148,6 +168,16 @@
 
 - 響應式目前以 onAppWidgetOptionsChanged 讀實際寬高、App 端量測縮字實作；長期可評估 Android 12+ RemoteViews SizeF map 多版面方案，現階段不做（維護成本與 Nova 相容性未驗證）。
 - 不使用 XML autoSize（RemoteViews 支援不可靠），縮字一律 App 端 setTextViewTextSize。
+
+
+## v1.14（2026-12-28）
+
+- 內建十種天氣裝飾風格選擇（原版組合／鮮明／極淡／細線／水彩暈染／霓虹夜光／剪紙拼貼／漸層光暈／點陣粒子／日系手繪預設），App 內 Decor Style 頁點選即套用並持久化，widget 立即更新；素材由 make_decor_styles.py 批次產出（9 風格 × 18 類別，128 色量化）
+- 自訂匯入：14 類別 + 4 進階，SAF 選透明 PNG/WebP（magic bytes 白名單、透明像素 ≥10%＋四角/邊緣檢查、降採樣驗證防 OOM、單檔 ≤2 MB），安全區裁切頁（拖曳／縮放、紅綠框、不透明度 30–100%），正規化存 App 私有目錄（最長邊 540 WebP），逐類 Reset／全清
+- Fallback：自訂優先，缺圖用目前內建風格，換風格不影響自訂
+- 風格包 zip 匯入（manifest.json 可選、檔名對應、未知忽略、路徑穿越／重複 entry／非圖片拒絕、entry ≤40、解壓後 ≤20 MB、zip ≤10 MB，寫入路徑白名單自組）與匯出分享（唯讀 ContentProvider，canonical 路徑邊界檢查、單檔授權）
+- Widget 渲染：內建 setImageViewResource（靜態 DecorRes R 映射，gen_decor_res.py 產生，附 shrinkResources keep 規則），自訂 setImageViewBitmap 壓 180×96 並快取（複合鍵 mtime+size+opacity），三卡總和遠低於 binder 上限
+- 修復點城市卡閃退：PickerActivity 的 ArrayAdapter 改用四參數建構子並傳入 R.id.picker_item_text（三參數版假設版面根節點是 TextView，會對 item_picker.xml 的 LinearLayout 根節點轉型失敗而閃退，選城市畫面無法開啟）
 
 ## v1.13（2026-12-28）
 - Gemini 成品驗證修正：padding 單位 dpToPx、明確天氣狀態決定裝飾、極矮高度預算、動態堆疊門檻、FEELS 簡寫保留、decor 維持 270px PNG（WebP 實測較大）
