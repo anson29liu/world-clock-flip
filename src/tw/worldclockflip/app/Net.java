@@ -67,11 +67,15 @@ public class Net {
     /** Weather icon for a city card; pale icons get dark variants on light cards. */
     public static int weatherIconForCard(int code, boolean isDay, boolean lightCard) {
         if (lightCard) {
+            if (code == 0 || code == 1)
+                return isDay ? R.drawable.ic_sun_day : R.drawable.ic_moon_day;
             if (code == 2) return R.drawable.ic_partly_day;
             if (code == 3) return R.drawable.ic_cloud_day;
             if (code == 45 || code == 48) return R.drawable.ic_fog_day;
             if (code >= 71 && code <= 77 || code == 85 || code == 86)
                 return R.drawable.ic_snow_day;
+            if (code >= 95) return R.drawable.ic_storm_day;
+            return R.drawable.ic_rain_day;
         }
         return weatherIcon(code, isDay);
     }

@@ -12,15 +12,15 @@ import os, re
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 def card(idx, narrow, margin, example=True):
-    pad = 9 if narrow else 10
-    decor_w, decor_h = (84, 44) if narrow else (112, 58)
+    pad = 12 if narrow else 14
+    decor_w, decor_h = (54, 28) if narrow else (72, 37)
     name_w = 82 if narrow else 128
-    name_sp, icon = (14, 18) if narrow else (18, 22)
-    meta_sp = 9.5 if narrow else 10.5
-    time_sp = 24 if narrow else 36
-    wicon, wtemp_sp, wcond_sp = (15, 12.5, 9) if narrow else (17, 15, 10.5)
+    name_sp, icon = (15, 15) if narrow else (16, 17)
+    meta_sp = 9.5 if narrow else 10
+    time_sp = 31
+    wicon, wtemp_sp, wcond_sp = (15, 12.5, 8.5) if narrow else (17, 14.5, 9.5)
     # descent(time) - descent(cond): ~0.21em each -> pad cond bottom by diff
-    cond_pad = 5 if narrow else 8
+    cond_pad = 5 if narrow else 6
     div_h = 30 if narrow else 38
     div_mb = 5 if narrow else 8
     halo, bigicon = (72, 58) if narrow else (108, 88)
@@ -36,6 +36,9 @@ def card(idx, narrow, margin, example=True):
     if narrow and idx == 3:
         ex = ("DEVINE","TEXAS, USA","27 DEC · -14H","08:58","8°","CLEAR","ic_devine_day","ic_sun","bg_card_morning")
     nm,ct,dt,tm,wt,wc,ci,wi,bg = ex
+    decor_ex = {"BARCELONA": "decor_clouds", "DEVINE": "decor_sun",
+                "KAOHSIUNG": "decor_clouds"}.get(nm, "decor_clouds")
+    decor_vis = "visible" if example else "gone"
     if not example:
         nm,ct,dt,tm,wt,wc = "","","-- ---","--:--","--°","—"
         ci = "ic_city_day"; wi = "ic_cloud_day"; bg = "bg_card_cloudy"
@@ -43,13 +46,12 @@ def card(idx, narrow, margin, example=True):
             android:layout_weight="1"{m} android:background="@drawable/{bg}">
             <FrameLayout android:id="@+id/c{idx}_decorbox" android:layout_width="match_parent" android:layout_height="match_parent">
                 <ImageView android:id="@+id/c{idx}_decor" android:layout_width="{decor_w}dp" android:layout_height="{decor_h}dp"
-                    android:layout_gravity="top|end" android:clickable="false" android:focusable="false" android:src="@drawable/decor_rain" android:visibility="gone"/>
+                    android:layout_gravity="top|end" android:clickable="false" android:focusable="false" android:src="@drawable/{decor_ex}" android:visibility="{decor_vis}"/>
             </FrameLayout>
             <LinearLayout android:id="@+id/c{idx}_content" android:layout_width="match_parent" android:layout_height="match_parent"
-                android:orientation="vertical" android:padding="{pad}dp">
-                <TextView android:id="@+id/c{idx}_accent" android:layout_width="30dp" android:layout_height="4dp" android:background="@drawable/bg_accent_day"/>
+                android:orientation="vertical" android:paddingStart="{pad}dp" android:paddingEnd="{pad}dp" android:paddingTop="10dp" android:paddingBottom="8dp">
                 <LinearLayout android:id="@+id/c{idx}_namerow" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="5dp" android:layout_marginEnd="{16 if not narrow else 12}dp">
+                    android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginEnd="{30 if not narrow else 12}dp">
                     <TextView android:id="@+id/c{idx}_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                         android:text="{nm}" android:textSize="{name_sp}sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
                     <ImageView android:id="@+id/c{idx}_icon" android:layout_width="{icon}dp" android:layout_height="{icon}dp"
@@ -119,16 +121,16 @@ def card(idx, narrow, margin, example=True):
 
 EXAMPLE_HEAD = {
     "local_place": "LANTIAN VILLAGE · TAIWAN", "local_temp": "15°",
-    "local_lo": "13°", "local_hi": "19°", "local_cond": "OVERCAST",
-    "local_date": "SUN 27 DEC", "flip_h": "22", "flip_m": "58",
+    "local_lo": "13°", "local_hi": "19°", "local_cond": "OVERCAST · FEELS 14°",
+    "local_date": "SUN 27 DEC", "flip_h": "23", "flip_m": "55",
     "chip_feels": "FEELS 14°", "chip_rain": "RAIN 2%",
     "chip_sunset": "SUNSET 17:22",
 }
 PLACEHOLDERS = [
     ("LANTIAN VILLAGE · TAIWAN", ""), ("15°", "--°"), ("13°", "--°"),
-    ("19°", "--°"), ("OVERCAST", "—"), ("SUN 27 DEC", "--- -- ---"),
-    ('android:text="22"', 'android:text="--"'),
-    ('android:text="58"', 'android:text="--"'),
+    ("19°", "--°"), ("OVERCAST · FEELS 14°", "—"), ("SUN 27 DEC", "--- -- ---"),
+    ('android:text="23"', 'android:text="--"'),
+    ('android:text="55"', 'android:text="--"'),
     ("FEELS 14°", "FEELS --°"), ("RAIN 2%", "RAIN --%"),
     ("SUNSET 17:22", "SUNSET --:--"),
 ]
@@ -199,7 +201,7 @@ for fname, n, narrow, example in [("res/layout/widget_2.xml", 2, False, False),
     head = head_for(base, example)
     cards = "\n".join(card(i + 1, narrow, i > 0, example) for i in range(n))
     out = (head
-           + '    <LinearLayout android:id="@+id/card_row" android:layout_width="match_parent" android:layout_height="112dp"'
+           + '    <LinearLayout android:id="@+id/card_row" android:layout_width="match_parent" android:layout_height="98dp"'
              ' android:orientation="horizontal" android:layout_marginTop="10dp">\n'
            + cards + "\n    </LinearLayout>\n    </LinearLayout>\n</LinearLayout>\n")
     if example:  # picker preview is the compact 4x2 look: no chips

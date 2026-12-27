@@ -52,21 +52,20 @@
             android:layout_marginStart="8dp" android:gravity="center" android:paddingTop="10dp" android:paddingBottom="10dp" android:background="@drawable/bg_chip"
             android:text="SUNSET --:--" android:textColor="#FFFFFFFF" android:textSize="12sp" android:maxLines="1" android:shadowColor="#CC0A1928" android:shadowDx="0.5" android:shadowDy="1" android:shadowRadius="3" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
     </LinearLayout>
-    <LinearLayout android:id="@+id/card_row" android:layout_width="match_parent" android:layout_height="112dp" android:orientation="horizontal" android:layout_marginTop="10dp">
+    <LinearLayout android:id="@+id/card_row" android:layout_width="match_parent" android:layout_height="98dp" android:orientation="horizontal" android:layout_marginTop="10dp">
         <FrameLayout android:id="@+id/card1" android:layout_width="0dp" android:layout_height="match_parent"
             android:layout_weight="1" android:background="@drawable/bg_card_cloudy">
             <FrameLayout android:id="@+id/c1_decorbox" android:layout_width="match_parent" android:layout_height="match_parent">
-                <ImageView android:id="@+id/c1_decor" android:layout_width="84dp" android:layout_height="44dp"
-                    android:layout_gravity="top|end" android:clickable="false" android:focusable="false" android:src="@drawable/decor_rain" android:visibility="gone"/>
+                <ImageView android:id="@+id/c1_decor" android:layout_width="54dp" android:layout_height="28dp"
+                    android:layout_gravity="top|end" android:clickable="false" android:focusable="false" android:src="@drawable/decor_clouds" android:visibility="gone"/>
             </FrameLayout>
             <LinearLayout android:id="@+id/c1_content" android:layout_width="match_parent" android:layout_height="match_parent"
-                android:orientation="vertical" android:padding="9dp">
-                <TextView android:id="@+id/c1_accent" android:layout_width="30dp" android:layout_height="4dp" android:background="@drawable/bg_accent_day"/>
+                android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="10dp" android:paddingBottom="8dp">
                 <LinearLayout android:id="@+id/c1_namerow" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="5dp" android:layout_marginEnd="12dp">
+                    android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginEnd="12dp">
                     <TextView android:id="@+id/c1_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                        android:text="" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
-                    <ImageView android:id="@+id/c1_icon" android:layout_width="18dp" android:layout_height="18dp"
+                        android:text="" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
+                    <ImageView android:id="@+id/c1_icon" android:layout_width="15dp" android:layout_height="15dp"
                         android:layout_marginStart="4dp" android:src="@drawable/ic_city_day"/>
                 </LinearLayout>
                 <LinearLayout android:id="@+id/c1_metarow" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -89,7 +88,7 @@
                     android:orientation="horizontal" android:gravity="bottom" android:baselineAligned="false" android:minHeight="30dp">
                     <TextView android:id="@+id/c1_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:layout_gravity="bottom" android:includeFontPadding="false"
-                        android:text="--:--" android:textSize="24sp" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
+                        android:text="--:--" android:textSize="31sp" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
                     <TextView android:id="@+id/c1_vdivider" android:layout_width="2dp" android:layout_height="30dp"
                         android:layout_gravity="bottom" android:layout_marginBottom="5dp" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:background="@drawable/bg_accent_day"/>
                     <LinearLayout android:id="@+id/c1_wcol" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
@@ -102,13 +101,13 @@
                         </LinearLayout>
                         <TextView android:id="@+id/c1_wcond" android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:includeFontPadding="false" android:paddingBottom="5dp"
-                            android:text="—" android:textSize="9sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
+                            android:text="—" android:textSize="8.5sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
                     </LinearLayout>
                 </LinearLayout>
                 <LinearLayout android:id="@+id/c1_timerow_v" android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:visibility="gone">
                     <TextView android:id="@+id/c1_time_v" android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:includeFontPadding="false" android:text="--:--" android:textSize="24sp"
+                        android:includeFontPadding="false" android:text="--:--" android:textSize="31sp"
                         android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="2dp">
@@ -119,7 +118,7 @@
                             android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
                         <TextView android:id="@+id/c1_wcond_v" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                             android:layout_marginStart="4dp" android:includeFontPadding="false"
-                            android:text="—" android:textSize="9sp" android:textStyle="bold"
+                            android:text="—" android:textSize="8.5sp" android:textStyle="bold"
                             android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
                     </LinearLayout>
                 </LinearLayout>
@@ -133,17 +132,16 @@
         <FrameLayout android:id="@+id/card2" android:layout_width="0dp" android:layout_height="match_parent"
             android:layout_weight="1" android:layout_marginStart="8dp" android:background="@drawable/bg_card_cloudy">
             <FrameLayout android:id="@+id/c2_decorbox" android:layout_width="match_parent" android:layout_height="match_parent">
-                <ImageView android:id="@+id/c2_decor" android:layout_width="84dp" android:layout_height="44dp"
-                    android:layout_gravity="top|end" android:clickable="false" android:focusable="false" android:src="@drawable/decor_rain" android:visibility="gone"/>
+                <ImageView android:id="@+id/c2_decor" android:layout_width="54dp" android:layout_height="28dp"
+                    android:layout_gravity="top|end" android:clickable="false" android:focusable="false" android:src="@drawable/decor_clouds" android:visibility="gone"/>
             </FrameLayout>
             <LinearLayout android:id="@+id/c2_content" android:layout_width="match_parent" android:layout_height="match_parent"
-                android:orientation="vertical" android:padding="9dp">
-                <TextView android:id="@+id/c2_accent" android:layout_width="30dp" android:layout_height="4dp" android:background="@drawable/bg_accent_day"/>
+                android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="10dp" android:paddingBottom="8dp">
                 <LinearLayout android:id="@+id/c2_namerow" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="5dp" android:layout_marginEnd="12dp">
+                    android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginEnd="12dp">
                     <TextView android:id="@+id/c2_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                        android:text="" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
-                    <ImageView android:id="@+id/c2_icon" android:layout_width="18dp" android:layout_height="18dp"
+                        android:text="" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
+                    <ImageView android:id="@+id/c2_icon" android:layout_width="15dp" android:layout_height="15dp"
                         android:layout_marginStart="4dp" android:src="@drawable/ic_city_day"/>
                 </LinearLayout>
                 <LinearLayout android:id="@+id/c2_metarow" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -166,7 +164,7 @@
                     android:orientation="horizontal" android:gravity="bottom" android:baselineAligned="false" android:minHeight="30dp">
                     <TextView android:id="@+id/c2_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:layout_gravity="bottom" android:includeFontPadding="false"
-                        android:text="--:--" android:textSize="24sp" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
+                        android:text="--:--" android:textSize="31sp" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
                     <TextView android:id="@+id/c2_vdivider" android:layout_width="2dp" android:layout_height="30dp"
                         android:layout_gravity="bottom" android:layout_marginBottom="5dp" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:background="@drawable/bg_accent_day"/>
                     <LinearLayout android:id="@+id/c2_wcol" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
@@ -179,13 +177,13 @@
                         </LinearLayout>
                         <TextView android:id="@+id/c2_wcond" android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:includeFontPadding="false" android:paddingBottom="5dp"
-                            android:text="—" android:textSize="9sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
+                            android:text="—" android:textSize="8.5sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
                     </LinearLayout>
                 </LinearLayout>
                 <LinearLayout android:id="@+id/c2_timerow_v" android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:visibility="gone">
                     <TextView android:id="@+id/c2_time_v" android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:includeFontPadding="false" android:text="--:--" android:textSize="24sp"
+                        android:includeFontPadding="false" android:text="--:--" android:textSize="31sp"
                         android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="2dp">
@@ -196,7 +194,7 @@
                             android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
                         <TextView android:id="@+id/c2_wcond_v" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                             android:layout_marginStart="4dp" android:includeFontPadding="false"
-                            android:text="—" android:textSize="9sp" android:textStyle="bold"
+                            android:text="—" android:textSize="8.5sp" android:textStyle="bold"
                             android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
                     </LinearLayout>
                 </LinearLayout>
@@ -210,17 +208,16 @@
         <FrameLayout android:id="@+id/card3" android:layout_width="0dp" android:layout_height="match_parent"
             android:layout_weight="1" android:layout_marginStart="8dp" android:background="@drawable/bg_card_cloudy">
             <FrameLayout android:id="@+id/c3_decorbox" android:layout_width="match_parent" android:layout_height="match_parent">
-                <ImageView android:id="@+id/c3_decor" android:layout_width="84dp" android:layout_height="44dp"
-                    android:layout_gravity="top|end" android:clickable="false" android:focusable="false" android:src="@drawable/decor_rain" android:visibility="gone"/>
+                <ImageView android:id="@+id/c3_decor" android:layout_width="54dp" android:layout_height="28dp"
+                    android:layout_gravity="top|end" android:clickable="false" android:focusable="false" android:src="@drawable/decor_sun" android:visibility="gone"/>
             </FrameLayout>
             <LinearLayout android:id="@+id/c3_content" android:layout_width="match_parent" android:layout_height="match_parent"
-                android:orientation="vertical" android:padding="9dp">
-                <TextView android:id="@+id/c3_accent" android:layout_width="30dp" android:layout_height="4dp" android:background="@drawable/bg_accent_day"/>
+                android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="10dp" android:paddingBottom="8dp">
                 <LinearLayout android:id="@+id/c3_namerow" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="5dp" android:layout_marginEnd="12dp">
+                    android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginEnd="12dp">
                     <TextView android:id="@+id/c3_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                        android:text="" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
-                    <ImageView android:id="@+id/c3_icon" android:layout_width="18dp" android:layout_height="18dp"
+                        android:text="" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
+                    <ImageView android:id="@+id/c3_icon" android:layout_width="15dp" android:layout_height="15dp"
                         android:layout_marginStart="4dp" android:src="@drawable/ic_city_day"/>
                 </LinearLayout>
                 <LinearLayout android:id="@+id/c3_metarow" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -243,7 +240,7 @@
                     android:orientation="horizontal" android:gravity="bottom" android:baselineAligned="false" android:minHeight="30dp">
                     <TextView android:id="@+id/c3_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:layout_gravity="bottom" android:includeFontPadding="false"
-                        android:text="--:--" android:textSize="24sp" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
+                        android:text="--:--" android:textSize="31sp" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
                     <TextView android:id="@+id/c3_vdivider" android:layout_width="2dp" android:layout_height="30dp"
                         android:layout_gravity="bottom" android:layout_marginBottom="5dp" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:background="@drawable/bg_accent_day"/>
                     <LinearLayout android:id="@+id/c3_wcol" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
@@ -256,13 +253,13 @@
                         </LinearLayout>
                         <TextView android:id="@+id/c3_wcond" android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:includeFontPadding="false" android:paddingBottom="5dp"
-                            android:text="—" android:textSize="9sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
+                            android:text="—" android:textSize="8.5sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
                     </LinearLayout>
                 </LinearLayout>
                 <LinearLayout android:id="@+id/c3_timerow_v" android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:visibility="gone">
                     <TextView android:id="@+id/c3_time_v" android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:includeFontPadding="false" android:text="--:--" android:textSize="24sp"
+                        android:includeFontPadding="false" android:text="--:--" android:textSize="31sp"
                         android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="2dp">
@@ -273,7 +270,7 @@
                             android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
                         <TextView android:id="@+id/c3_wcond_v" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                             android:layout_marginStart="4dp" android:includeFontPadding="false"
-                            android:text="—" android:textSize="9sp" android:textStyle="bold"
+                            android:text="—" android:textSize="8.5sp" android:textStyle="bold"
                             android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
                     </LinearLayout>
                 </LinearLayout>
