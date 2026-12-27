@@ -12,7 +12,7 @@ import os, re
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 def card(idx, narrow, margin, example=True):
-    pad = 11 if narrow else 13
+    pad = 9 if narrow else 10
     decor_w, decor_h = (84, 44) if narrow else (112, 58)
     name_w = 82 if narrow else 128
     name_sp, icon = (14, 18) if narrow else (18, 22)
@@ -48,31 +48,31 @@ def card(idx, narrow, margin, example=True):
             <LinearLayout android:id="@+id/c{idx}_content" android:layout_width="match_parent" android:layout_height="match_parent"
                 android:orientation="vertical" android:padding="{pad}dp">
                 <TextView android:id="@+id/c{idx}_accent" android:layout_width="30dp" android:layout_height="4dp" android:background="@drawable/bg_accent_day"/>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="7dp" android:layout_marginEnd="{16 if not narrow else 12}dp">
+                <LinearLayout android:id="@+id/c{idx}_namerow" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="5dp" android:layout_marginEnd="{16 if not narrow else 12}dp">
                     <TextView android:id="@+id/c{idx}_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                         android:text="{nm}" android:textSize="{name_sp}sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
                     <ImageView android:id="@+id/c{idx}_icon" android:layout_width="{icon}dp" android:layout_height="{icon}dp"
                         android:layout_marginStart="4dp" android:src="@drawable/{ci}"/>
                 </LinearLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="5dp">
+                <LinearLayout android:id="@+id/c{idx}_metarow" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="3dp">
                     <TextView android:id="@+id/c{idx}_country" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                         android:text="{ct}" android:textSize="{meta_sp}sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
                     <TextView android:id="@+id/c{idx}_date" android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:layout_marginStart="{meta_gap}dp" android:gravity="end" android:text="{dt}" android:textSize="{meta_sp}sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
                 </LinearLayout>
                 <TextView android:id="@+id/c{idx}_divider" android:layout_width="match_parent" android:layout_height="1dp"
-                    android:layout_marginTop="9dp" android:layout_marginBottom="2dp" android:background="@drawable/bg_divider_day"/>
+                    android:layout_marginTop="6dp" android:layout_marginBottom="1dp" android:background="@drawable/bg_divider_day"/>
                 <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.12"/>
-                <FrameLayout android:id="@+id/c{idx}_stage" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                <FrameLayout android:id="@+id/c{idx}_stage" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone" android:clipChildren="false">
                     <TextView android:id="@+id/c{idx}_halo" android:layout_width="{halo}dp" android:layout_height="{halo}dp"
                         android:layout_gravity="center" android:background="@drawable/bg_card_halo"/>
                     <ImageView android:id="@+id/c{idx}_bigicon" android:layout_width="{bigicon}dp" android:layout_height="{bigicon}dp"
                         android:layout_gravity="center" android:alpha="0.20" android:clickable="false" android:focusable="false" android:src="@drawable/{wi}"/>
                 </FrameLayout>
                 <LinearLayout android:id="@+id/c{idx}_timerow" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="horizontal" android:gravity="bottom" android:baselineAligned="false" android:minHeight="{44 if not narrow else 32}dp">
+                    android:orientation="horizontal" android:gravity="bottom" android:baselineAligned="false" android:minHeight="{38 if not narrow else 30}dp">
                     <TextView android:id="@+id/c{idx}_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:layout_gravity="bottom" android:includeFontPadding="false"
                         android:text="{tm}" android:textSize="{time_sp}sp" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
@@ -135,16 +135,32 @@ PLACEHOLDERS = [
 
 def head_for(fname, example):
     src = open(fname).read()
-    head = src.split('    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"')[0]
+    head = src.split('    <LinearLayout android:id="@+id/card_row"')[0]
+    if head == src:  # pre-v1.12 layout
+        head = src.split('    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"')[0]
     # ids for responsive control + a weighted spacer so extra height is
     # shared between the top section and the card row, not dumped in one gap
     if 'widget_root' not in head:
         head = head.replace('<LinearLayout xmlns:android=',
                             '<LinearLayout android:id="@+id/widget_root" xmlns:android=', 1)
+    # v1.12 compact default: content block is vertically centred in
+    # the panel, so extra height becomes balanced top/bottom space
+    # instead of stretching the cards.
+    head = head.replace('android:orientation="vertical" android:padding="12dp"',
+                        'android:orientation="vertical" android:gravity="center_vertical" android:padding="12dp"', 1)
+    # Transparent root centres a wrap-content panel: the scrim frame
+    # wraps only the content, surplus height stays truly blank (and
+    # click-free) instead of stretching the panel background.
+    if 'content_panel' not in head:
+        head = head.replace(
+            'android:orientation="vertical" android:gravity="center_vertical" android:padding="12dp" android:background="@drawable/bg_scrim">',
+            'android:orientation="vertical" android:gravity="center_vertical">\n'
+            '    <LinearLayout android:id="@+id/content_panel" android:layout_width="match_parent" android:layout_height="wrap_content"'
+            ' android:orientation="vertical" android:padding="12dp" android:background="@drawable/bg_scrim">', 1)
+    head = head.replace('    <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.22"/>\n', '')
     if 'chips_row' not in head:
         head = head.replace(
             '<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">',
-            '<TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.22"/>\n'
             '    <LinearLayout android:id="@+id/chips_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">')
     if 'local_capsule' not in head:
         head = head.replace('<LinearLayout android:layout_width="34dp"',
@@ -183,8 +199,11 @@ for fname, n, narrow, example in [("res/layout/widget_2.xml", 2, False, False),
     head = head_for(base, example)
     cards = "\n".join(card(i + 1, narrow, i > 0, example) for i in range(n))
     out = (head
-           + '    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"'
-             ' android:layout_weight="1" android:orientation="horizontal" android:layout_marginTop="10dp">\n'
-           + cards + "\n    </LinearLayout>\n</LinearLayout>\n")
+           + '    <LinearLayout android:id="@+id/card_row" android:layout_width="match_parent" android:layout_height="112dp"'
+             ' android:orientation="horizontal" android:layout_marginTop="10dp">\n'
+           + cards + "\n    </LinearLayout>\n    </LinearLayout>\n</LinearLayout>\n")
+    if example:  # picker preview is the compact 4x2 look: no chips
+        out = out.replace('android:id="@+id/chips_row"',
+                          'android:id="@+id/chips_row" android:visibility="gone"', 1)
     open(fname, "w").write(out)
     print(fname, "cards", n, "example" if example else "placeholder")

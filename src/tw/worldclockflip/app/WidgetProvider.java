@@ -264,6 +264,21 @@ public class WidgetProvider extends AppWidgetProvider {
         scheduleTick(ctx);
     }
 
+    @Override
+    public void onDeleted(Context ctx, int[] ids) {
+        SharedPreferences.Editor e = Store.prefs(ctx).edit();
+        for (int id : ids) {
+            e.remove("last_tier_" + id)
+             .remove("stage_" + id)
+             .remove("last_widget_w_" + id)
+             .remove("last_widget_h_" + id);
+        }
+        // Legacy global hysteresis keys are no longer used.
+        e.remove("last_tier").remove("last_widget_w").remove("last_widget_h");
+        e.apply();
+        super.onDeleted(ctx, ids);
+    }
+
     /** Due when 6 hours passed since the last successful fetch (or never). */
     private boolean fetchDue(Context ctx) {
         SharedPreferences p = Store.prefs(ctx);
@@ -401,8 +416,9 @@ public class WidgetProvider extends AppWidgetProvider {
     /** Width-first layout metrics: Nova's real cell width is the main
      *  scaling factor; height only caps it, never inflates past width. */
     static class Metrics {
-        float scale, rootPad, flipW, flipH, icon, capsuleW, leftAvail;
-        float cardW, cardPad, innerW;
+        float scale, cardScale, rootPad, flipW, flipH, icon, capsuleW, leftAvail;
+        float cardW, cardPad, innerW, cardH, capsuleH, cardMargin, topDeduction;
+        boolean showStage;
     }
 
     private static float clamp(float v, float lo, float hi) {
@@ -436,7 +452,8 @@ public class WidgetProvider extends AppWidgetProvider {
         return paint.measureText(text) * sp * clamp(fontScale, 0.9f, 1.15f) / 100f;
     }
 
-    private Metrics metrics(int widgetW, int widgetH, int cards, float fontScale) {
+    private Metrics metrics(int widgetW, int widgetH, int cards, float fontScale,
+                            boolean showChips, boolean prevStage) {
         Metrics m = new Metrics();
         float wScale = clamp(widgetW / 370f, 0.70f, 1.02f);
         // Linear height interpolation, no 310dp cliff. No fontScale
@@ -444,11 +461,17 @@ public class WidgetProvider extends AppWidgetProvider {
         // font, and text is fitted once in fitSp (no double comp).
         float hScale = clamp(widgetH / 400f, 0.85f, 1.04f);
         m.scale = Math.min(wScale, hScale);
-        m.rootPad = clamp(12f * m.scale, 8f, 13f);
-        m.flipW = clamp(62f * m.scale, 46f, 66f);
+        // Below the user's compact height (~240dp incl. top section +
+        // card), shrink a little more so minResizeHeight stays usable
+        // on launchers whose 2 rows are shorter; no effect at/above it.
+        if (widgetH < 240) m.scale *= clamp(widgetH / 240f, 0.62f, 1f);
+        m.rootPad = clamp(12f * m.scale, 6f, 13f);
+        m.flipW = clamp(62f * m.scale, 38f, 66f);
         m.flipH = m.flipW * 1.24f;
-        m.icon = clamp(56f * m.scale, 34f, 66f);
-        m.capsuleW = clamp(34f * m.scale, 26f, 34f);
+        m.icon = clamp(56f * m.scale, 28f, 66f);
+        m.capsuleW = clamp(34f * m.scale, 24f, 34f);
+        m.capsuleH = clamp(58f * m.scale, 34f, 58f);
+        m.cardMargin = clamp(10f * m.scale / 0.85f, 6f, 10f);
         m.leftAvail = widgetW - 2 * m.rootPad - (2 * m.flipW + 6) - m.icon - 4;
         // No fake-width floors: if the left column is starved, really
         // shrink the weather icon first, then the flip cards.
@@ -462,8 +485,33 @@ public class WidgetProvider extends AppWidgetProvider {
                            m.leftAvail += 2 * cut; }
         }
         m.leftAvail = Math.max(36f, m.leftAvail);
+        // Compact-first card height (v1.12): the user's chosen size is
+        // wide-and-flat (~4x2). Cards grow only a little when the
+        // widget is dragged taller and cap at 182dp; the root centres
+        // the content block so surplus height becomes balanced
+        // top/bottom space, never a stretched card.
+        // Deduct the real top section separately with/without chips
+        // (chips row + its margin is roughly 32-40dp), instead of one
+        // fixed 138dp guess. Below 240dp scale, flip/icon/capsule and
+        // card height all shrink together, so a 180dp widget fits.
+        float leftH = 11f + 9f + 6f
+                + Math.max(52f * m.scale * 1.05f, m.capsuleH)
+                + 14f * m.scale * 1.15f;
+        float rightH = 12f * m.scale * 1.15f + 8f + m.flipH;
+        float chipsH = showChips ? 12f * m.scale * 1.15f + 16f + 8f : 0f; // row+margin ~=36dp
+        m.topDeduction = 2 * m.rootPad + Math.max(leftH, rightH)
+                + chipsH + m.cardMargin;
+        float desiredCardH = widgetH <= 270 ? 122f
+                : clamp(122f + (widgetH - 270f) * 0.35f, 122f, 182f);
+        m.cardH = clamp(Math.min(desiredCardH, widgetH - m.topDeduction),
+                64f, 182f);
+        // Hysteresis: stage appears at 148dp, disappears below 136dp.
+        m.showStage = prevStage ? m.cardH >= 136f : m.cardH >= 148f;
         m.cardW = (widgetW - 2 * m.rootPad - (cards - 1) * 8) / cards;
-        m.cardPad = clamp((cards == 3 ? 11f : 13f) * m.scale, 7f, 13f);
+        m.cardPad = clamp((cards == 3 ? 9f : 10f) * m.scale, 4f, 11f);
+        // Short widgets shrink card internals a second step (fonts,
+        // icon, margins) so header + time row fit the shorter card.
+        m.cardScale = m.scale * (widgetH < 240 ? 0.88f : 1f);
         m.innerW = Math.max(28f, m.cardW - 2 * m.cardPad);
         return m;
     }
@@ -508,8 +556,8 @@ public class WidgetProvider extends AppWidgetProvider {
         // First placement can report 0/stale options: fall back to the
         // last known size, then a sane 320x400 default. Both onUpdate
         // (via renderAll) and onAppWidgetOptionsChanged land here.
-        int widgetW = p.getInt("last_widget_w", 320);
-        int widgetH = p.getInt("last_widget_h", 400);
+        int widgetW = p.getInt("last_widget_w_" + widgetId, 320);
+        int widgetH = p.getInt("last_widget_h_" + widgetId, 250);
         try {
             Bundle opt = AppWidgetManager.getInstance(ctx)
                     .getAppWidgetOptions(widgetId);
@@ -519,8 +567,8 @@ public class WidgetProvider extends AppWidgetProvider {
             int maxH = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
             if (minW > 0) widgetW = minW; else if (maxW > 0) widgetW = maxW;
             if (maxH > 0) widgetH = maxH; else if (minH > 0) widgetH = minH;
-            p.edit().putInt("last_widget_w", widgetW)
-                    .putInt("last_widget_h", widgetH).apply();
+            p.edit().putInt("last_widget_w_" + widgetId, widgetW)
+                    .putInt("last_widget_h_" + widgetId, widgetH).apply();
         } catch (Exception ignored) {}
         // Width is the primary scaling factor (narrow <300dp, normal
         // 300-360, wide >360); height tier only caps scale and hides
@@ -528,12 +576,17 @@ public class WidgetProvider extends AppWidgetProvider {
         // inflate text past its width again.
         // Hysteresis on the chips tier so resizing across the boundary
         // does not flicker; scale itself is continuous, no jump.
-        int prevTier = p.getInt("last_tier", 1);
-        int tier = prevTier == 0 ? (widgetH > 325 ? 1 : 0)
-                : (widgetH < 300 ? 0 : widgetH > 460 ? 2 : 1);
-        p.edit().putInt("last_tier", tier).apply();
+        int prevTier = p.getInt("last_tier_" + widgetId, 0);
+        int tier = prevTier == 0 ? (widgetH > 310 ? 1 : 0)
+                : (widgetH < 285 ? 0 : 1);
+        boolean prevStage = p.getBoolean("stage_" + widgetId, false);
         float fontScale = ctx.getResources().getConfiguration().fontScale;
-        Metrics m = metrics(widgetW, widgetH, cards, fontScale);
+        Metrics m = metrics(widgetW, widgetH, cards, fontScale,
+                tier == 1, prevStage);
+        p.edit().putInt("last_tier_" + widgetId, tier)
+                .putBoolean("stage_" + widgetId, m.showStage)
+                .remove("last_tier").remove("last_widget_w")
+                .remove("last_widget_h").apply();
         applyResponsive(ctx, rv, tier, m, cards, widgetH, fontScale,
                 placeText, p);
         int cardW = Math.round(m.cardW);
@@ -606,14 +659,26 @@ public class WidgetProvider extends AppWidgetProvider {
                             false, fontScale));
         }
         float dens = ctx.getResources().getDisplayMetrics().density;
+        int chipPad = Math.round(8f * dens);
+        for (int chipId : chipIds) {
+            rv.setViewPadding(chipId, 0, chipPad, 0, chipPad);
+        }
         int rootPad = Math.round(m.rootPad * dens);
-        rv.setViewPadding(R.id.widget_root, rootPad, rootPad, rootPad, rootPad);
+        rv.setViewPadding(R.id.content_panel, rootPad, rootPad, rootPad, rootPad);
         int cardPad = Math.round(m.cardPad * dens);
         for (int i = 1; i <= cards; i++) {
             rv.setViewPadding(id("c" + i + "_content"),
                     cardPad, cardPad, cardPad, cardPad);
         }
-        if (Build.VERSION.SDK_INT >= 31) {
+        // Stage visibility is not API-gated. On API <31 the card row
+        // keeps its XML 112dp height, so the stage stays hidden there.
+        boolean stageVisible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && m.showStage;
+        for (int i = 1; i <= cards; i++) {
+            rv.setViewVisibility(id("c" + i + "_stage"),
+                    stageVisible ? View.VISIBLE : View.GONE);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             rv.setViewLayoutWidth(R.id.flip_h, m.flipW, TypedValue.COMPLEX_UNIT_DIP);
             rv.setViewLayoutHeight(R.id.flip_h, m.flipH, TypedValue.COMPLEX_UNIT_DIP);
             rv.setViewLayoutWidth(R.id.flip_m, m.flipW, TypedValue.COMPLEX_UNIT_DIP);
@@ -623,11 +688,25 @@ public class WidgetProvider extends AppWidgetProvider {
             // Capsule shrinks in narrow cells but never disappears.
             rv.setViewLayoutWidth(R.id.local_capsule, m.capsuleW,
                     TypedValue.COMPLEX_UNIT_DIP);
+            rv.setViewLayoutHeight(R.id.local_capsule, m.capsuleH,
+                    TypedValue.COMPLEX_UNIT_DIP);
+            rv.setViewLayoutMargin(R.id.chips_row,
+                    RemoteViews.MARGIN_TOP, 8f,
+                    TypedValue.COMPLEX_UNIT_DIP);
+            rv.setViewLayoutMargin(R.id.card_row,
+                    RemoteViews.MARGIN_TOP, m.cardMargin,
+                    TypedValue.COMPLEX_UNIT_DIP);
             boolean narrow = cards == 3;
-            // Stage is capped by card width and widget height so it can
-            // shrink to nothing before ever squeezing the time row.
-            float halo = Math.min((narrow ? 72f : 108f) * scale,
-                    Math.min(m.cardW * 0.74f, widgetH * 0.24f));
+            // Card row height is capped (see metrics); stage/halo only
+            // appear once the card is tall enough to hold them without
+            // squeezing the time row, and stay modest.
+            rv.setViewLayoutHeight(R.id.card_row, m.cardH,
+                    TypedValue.COMPLEX_UNIT_DIP);
+            // Minimum 36dp halo once the stage threshold is crossed,
+            // so it never renders as a thin sliver at cardH ~= 148dp.
+            float halo = Math.min((narrow ? 64f : 84f) * scale,
+                    Math.min(m.cardW * 0.62f,
+                            clamp(m.cardH - 118f, 36f, 64f)));
             float big = halo * 0.82f;
             float decorW = Math.min((narrow ? 84f : 112f) * scale, m.cardW * 0.8f);
             for (int i = 1; i <= cards; i++) {
@@ -643,15 +722,25 @@ public class WidgetProvider extends AppWidgetProvider {
                         TypedValue.COMPLEX_UNIT_DIP);
                 rv.setViewLayoutHeight(id("c" + i + "_decor"), decorW * 0.52f,
                         TypedValue.COMPLEX_UNIT_DIP);
-                float wicon = clamp(17f * scale, 12f, 17f);
+                float wicon = clamp(17f * m.cardScale, 11f, 17f);
                 rv.setViewLayoutWidth(id("c" + i + "_wicon"), wicon,
                         TypedValue.COMPLEX_UNIT_DIP);
                 rv.setViewLayoutHeight(id("c" + i + "_wicon"), wicon,
                         TypedValue.COMPLEX_UNIT_DIP);
-                float landmark = clamp((narrow ? 18f : 22f) * scale, narrow ? 11f : 14f, 22f);
+                float landmark = clamp((narrow ? 18f : 22f) * m.cardScale, narrow ? 11f : 13f, 22f);
                 rv.setViewLayoutWidth(id("c" + i + "_icon"), landmark,
                         TypedValue.COMPLEX_UNIT_DIP);
                 rv.setViewLayoutHeight(id("c" + i + "_icon"), landmark,
+                        TypedValue.COMPLEX_UNIT_DIP);
+                float mg = m.cardScale / 0.85f;
+                rv.setViewLayoutMargin(id("c" + i + "_namerow"),
+                        RemoteViews.MARGIN_TOP, clamp(5f * mg, 2f, 5f),
+                        TypedValue.COMPLEX_UNIT_DIP);
+                rv.setViewLayoutMargin(id("c" + i + "_metarow"),
+                        RemoteViews.MARGIN_TOP, clamp(3f * mg, 1f, 3f),
+                        TypedValue.COMPLEX_UNIT_DIP);
+                rv.setViewLayoutMargin(id("c" + i + "_divider"),
+                        RemoteViews.MARGIN_TOP, clamp(6f * mg, 2f, 6f),
                         TypedValue.COMPLEX_UNIT_DIP);
             }
         }
@@ -660,7 +749,7 @@ public class WidgetProvider extends AppWidgetProvider {
     private void fillCard(Context ctx, RemoteViews rv, int idx, Store.City city,
                           String prefix, boolean home, boolean narrow, Metrics m,
                           float fontScale) {
-        float scale = m.scale;
+        float scale = m.cardScale;
         int cardW = Math.round(m.cardW);
         SharedPreferences p = Store.prefs(ctx);
         ZoneId zone;
@@ -736,7 +825,7 @@ public class WidgetProvider extends AppWidgetProvider {
         float inner = m.innerW;
         String nameText = city.name.toUpperCase(Locale.ENGLISH);
         setText(rv, idx, "name", nameText, ink);
-        float landmark = clamp((narrow ? 18f : 22f) * scale, narrow ? 11f : 14f, 22f);
+        float landmark = clamp((narrow ? 18f : 22f) * scale, narrow ? 11f : 13f, 22f);
         rv.setTextViewTextSize(id("c" + idx + "_name"),
                 TypedValue.COMPLEX_UNIT_SP,
                 fitSp(nameText, inner - (narrow ? 12 : 16) - landmark - 4,
@@ -784,7 +873,7 @@ public class WidgetProvider extends AppWidgetProvider {
                 TypedValue.COMPLEX_UNIT_SP, timeSp);
         String wtempText = p.getString(prefix + "_temp", "--") + "°";
         setText(rv, idx, "wtemp", wtempText, ink);
-        float wicon = clamp(17f * scale, 12f, 17f);
+        float wicon = clamp(17f * m.cardScale, 11f, 17f);
         rv.setTextViewTextSize(id("c" + idx + "_wtemp"),
                 TypedValue.COMPLEX_UNIT_SP,
                 fitSp(wtempText, weatherW - wicon - 2,
@@ -808,14 +897,14 @@ public class WidgetProvider extends AppWidgetProvider {
         // setInt reflection on it throws ActionException and the whole
         // widget fails to load. XML android:minHeight is the floor;
         // API 31+ setViewLayoutHeight gives the dynamic height.
-        if (Build.VERSION.SDK_INT >= 31) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             rv.setViewLayoutHeight(id("c" + idx + "_vdivider"),
                     Math.max(18f, timeSp * 1.05f), TypedValue.COMPLEX_UNIT_DIP);
             rv.setViewLayoutWidth(id("c" + idx + "_wcol"), weatherW,
                     TypedValue.COMPLEX_UNIT_DIP);
             rv.setViewLayoutHeight(id("c" + idx + (stacked ? "_timerow_v" : "_timerow")),
                     stacked ? timeSp * 1.2f + condSp * 2.6f + 6f
-                            : Math.max(32f, timeSp * 1.25f),
+                            : timeSp * 1.22f,
                     TypedValue.COMPLEX_UNIT_DIP);
         }
         // Mirror everything into the stacked arrangement.

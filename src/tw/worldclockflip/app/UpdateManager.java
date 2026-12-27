@@ -164,7 +164,7 @@ public final class UpdateManager {
             PackageInstaller.SessionParams params = new PackageInstaller
                     .SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             params.setAppPackageName(act.getPackageName());
-            if (Build.VERSION.SDK_INT >= 31) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 // Conditional no-click self-update (Android 12+); the
                 // system may still ask, handled in InstallReceiver.
                 params.setRequireUserAction(
