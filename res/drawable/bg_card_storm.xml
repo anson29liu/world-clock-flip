@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="rectangle"><gradient android:angle="270" android:startColor="#D84E486C" android:endColor="#D82A2A48"/><corners android:radius="20dp"/></shape></item>
+    <item android:width="90dp" android:height="48dp" android:gravity="top|right">
+        <bitmap android:src="@drawable/decor_rain" android:gravity="top|right" android:tileMode="disabled"/>
+    </item>
+</layer-list>

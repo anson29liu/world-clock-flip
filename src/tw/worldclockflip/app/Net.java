@@ -1,0 +1,201 @@
+package tw.worldclockflip.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.location.Location;
+import android.location.LocationManager;
+import android.content.pm.PackageManager;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+
+public class Net {
+    public static String get(String url) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setConnectTimeout(8000);
+        conn.setReadTimeout(8000);
+        conn.setRequestProperty("User-Agent", "WorldClockFlip/1.0");
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(
+                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) sb.append(line);
+        }
+        return sb.toString();
+    }
+
+    public static String condition(int code) {
+        switch (code) {
+            case 0: return "Clear";
+            case 1: return "Mainly Clear";
+            case 2: return "Partly Cloudy";
+            case 3: return "Overcast";
+            case 45: case 48: return "Fog";
+            case 51: case 53: case 55: return "Drizzle";
+            case 56: case 57: return "Freezing Drizzle";
+            case 61: return "Light Rain";
+            case 63: return "Rain";
+            case 65: return "Heavy Rain";
+            case 66: case 67: return "Freezing Rain";
+            case 71: case 73: case 75: case 77: return "Snow";
+            case 80: case 81: case 82: return "Showers";
+            case 85: case 86: return "Snow Showers";
+            case 95: return "Thunderstorm";
+            case 96: case 99: return "Storm + Hail";
+            default: return "—";
+        }
+    }
+
+    public static int weatherIcon(int code, boolean isDay) {
+        if (code == 0 || code == 1) return isDay ? R.drawable.ic_sun : R.drawable.ic_moon;
+        if (code == 2) return isDay ? R.drawable.ic_partly : R.drawable.ic_partly_night;
+        if (code == 3) return R.drawable.ic_cloud;
+        if (code == 45 || code == 48) return R.drawable.ic_fog;
+        if (code >= 71 && code <= 77 || code == 85 || code == 86) return R.drawable.ic_snow;
+        if (code >= 95) return R.drawable.ic_storm;
+        return R.drawable.ic_rain;
+    }
+
+    /** Weather icon for a city card; pale icons get dark variants on light cards. */
+    public static int weatherIconForCard(int code, boolean isDay, boolean lightCard) {
+        if (lightCard) {
+            if (code == 2) return R.drawable.ic_partly_day;
+            if (code == 3) return R.drawable.ic_cloud_day;
+            if (code == 45 || code == 48) return R.drawable.ic_fog_day;
+            if (code >= 71 && code <= 77 || code == 85 || code == 86)
+                return R.drawable.ic_snow_day;
+        }
+        return weatherIcon(code, isDay);
+    }
+
+    /**
+     * Fetch weather for a place and cache display strings under prefix.
+     * Returns true only when fresh data was cached, so the caller can
+     * schedule a sooner retry instead of waiting the full interval.
+     */
+    public static boolean fetchWeather(Context ctx, String prefix, double lat, double lon) {
+        try {
+            String url = String.format(Locale.US,
+                    "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
+                            + "&current=temperature_2m,apparent_temperature,weather_code,is_day"
+                            + ",wind_speed_10m,wind_gusts_10m,precipitation"
+                            + "&hourly=precipitation_probability"
+                            + "&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset"
+                            + "&timezone=auto&forecast_days=1", lat, lon);
+            JSONObject j = new JSONObject(get(url));
+            JSONObject cur = j.getJSONObject("current");
+            JSONObject daily = j.getJSONObject("daily");
+            int code = cur.getInt("weather_code");
+            boolean isDay = cur.getInt("is_day") == 1;
+            String rain = "--";
+            try {
+                JSONArray times = j.getJSONObject("hourly").getJSONArray("time");
+                JSONArray probs = j.getJSONObject("hourly").getJSONArray("precipitation_probability");
+                String curHour = cur.getString("time").substring(0, 13);
+                for (int i = 0; i < times.length(); i++) {
+                    if (times.getString(i).startsWith(curHour) && !probs.isNull(i)) {
+                        rain = String.valueOf(probs.getInt(i));
+                        break;
+                    }
+                }
+            } catch (Exception ignored) {}
+            // Optional fields for the sky-texture layer; missing values
+            // cache as -1 and simply hide that texture, never fail fetch.
+            double wind = cur.optDouble("wind_speed_10m", -1);
+            double gust = cur.optDouble("wind_gusts_10m", -1);
+            double precip = cur.optDouble("precipitation", -1);
+            int rainProb = -1;
+            try { rainProb = Integer.parseInt(rain); } catch (Exception ignored) {}
+            String sunrise = daily.getJSONArray("sunrise").getString(0);
+            if (sunrise.length() >= 16) sunrise = sunrise.substring(11, 16);
+            String sunset = daily.getJSONArray("sunset").getString(0);
+            if (sunset.length() >= 16) sunset = sunset.substring(11, 16);
+            Store.prefs(ctx).edit()
+                    .putString(prefix + "_temp", String.valueOf(Math.round(cur.getDouble("temperature_2m"))))
+                    .putString(prefix + "_feels", String.valueOf(Math.round(cur.getDouble("apparent_temperature"))))
+                    .putString(prefix + "_cond", condition(code))
+                    .putInt(prefix + "_code", code)
+                    .putBoolean(prefix + "_isday", isDay)
+                    .putString(prefix + "_rain", rain)
+                    .putString(prefix + "_hi", String.valueOf(Math.round(
+                            daily.getJSONArray("temperature_2m_max").getDouble(0))))
+                    .putString(prefix + "_lo", String.valueOf(Math.round(
+                            daily.getJSONArray("temperature_2m_min").getDouble(0))))
+                    .putString(prefix + "_sunrise", sunrise)
+                    .putString(prefix + "_sunset", sunset)
+                    .putFloat(prefix + "_wind", (float) wind)
+                    .putFloat(prefix + "_gust", (float) gust)
+                    .putFloat(prefix + "_precip", (float) precip)
+                    .putInt(prefix + "_rainprob", rainProb)
+                    .apply();
+            return true;
+        } catch (Exception ignored) {
+            // keep cached values, report failure for sooner retry
+            return false;
+        }
+    }
+
+    /** English place name for coordinates via Android Geocoder (no API key). */
+    public static String[] reverseName(Context ctx, double lat, double lon) {
+        try {
+            android.location.Geocoder g =
+                    new android.location.Geocoder(ctx, Locale.ENGLISH);
+            java.util.List<android.location.Address> list =
+                    g.getFromLocation(lat, lon, 1);
+            if (list != null && !list.isEmpty()) {
+                android.location.Address a = list.get(0);
+                String city = a.getLocality();
+                if (city == null || city.isEmpty()) city = a.getSubAdminArea();
+                if (city == null || city.isEmpty()) city = a.getAdminArea();
+                String country = a.getCountryName();
+                String code = a.getCountryCode();
+                if (city != null && !city.isEmpty()) {
+                    return new String[]{city, country == null ? "" : country,
+                            code == null ? "" : code};
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    public static double[] localCoords(Context ctx) {
+        SharedPreferences p = Store.prefs(ctx);
+        if (ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED) {
+            try {
+                LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+                Location best = null;
+                for (String prov : new String[]{LocationManager.GPS_PROVIDER,
+                        LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER}) {
+                    try {
+                        Location l = lm.getLastKnownLocation(prov);
+                        if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+                    } catch (Exception ignored) {}
+                }
+                if (best != null) {
+                    p.edit().putString("local_lat", String.valueOf(best.getLatitude()))
+                            .putString("local_lon", String.valueOf(best.getLongitude()))
+                            .putBoolean("local_real", true).apply();
+                    return new double[]{best.getLatitude(), best.getLongitude()};
+                }
+            } catch (Exception ignored) {}
+        }
+        p.edit().putBoolean("local_real", false).apply();
+        String la = p.getString("local_lat", null);
+        if (la != null) return new double[]{Double.parseDouble(la),
+                Double.parseDouble(p.getString("local_lon", "120.3014"))};
+        return new double[]{Store.KAOHSIUNG.lat, Store.KAOHSIUNG.lon};
+    }
+
+    public static String encode(String s) throws Exception {
+        return URLEncoder.encode(s, "UTF-8");
+    }
+}

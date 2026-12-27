@@ -1,0 +1,11 @@
+# Signing key: NEVER commit
+*.keystore
+*.jks
+# Build outputs
+build/
+*.apk
+# Local toolchain (JDK / Android SDK, not part of the repo)
+toolchain/
+# Python
+__pycache__/
+*.pyc

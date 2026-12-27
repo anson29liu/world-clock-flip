@@ -1,0 +1,7 @@
+{
+  "versionCode": 11,
+  "versionName": "1.10",
+  "apkUrl": "https://github.com/anson29liu/world-clock-flip/releases/download/v1.10/WorldClockFlip.apk",
+  "sha256": "cf99eef849436aea55367d24264596eb99fe412b4f02cc625c2fef853de1990b",
+  "releaseNotes": "v1.10：線上更新來源指向公開 GitHub repo，之後更新不用手動下載；4×4 響應式版面、專用預覽、三層卡片視覺、天氣每 6 小時更新。"
+}

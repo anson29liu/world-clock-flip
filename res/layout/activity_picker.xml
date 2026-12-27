@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="24dp"
+    android:background="#FF16283C">
+    <TextView android:id="@+id/picker_title"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/picker_title" android:textColor="#FFFFFFFF" android:textSize="22sp" />
+    <TextView android:id="@+id/picker_subtitle"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:layout_marginBottom="12dp"
+        android:text="@string/picker_hint"
+        android:textColor="#FFB9C9D6" android:textSize="14sp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <EditText android:id="@+id/picker_input"
+            android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:hint="@string/picker_input_hint"
+            android:singleLine="true" android:imeOptions="actionSearch"
+            android:textColor="#FFFFFFFF" android:textColorHint="#FF7E93A6" />
+        <Button android:id="@+id/picker_search"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/picker_search" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:layout_marginTop="8dp">
+        <ProgressBar android:id="@+id/picker_loading"
+            android:layout_width="20dp" android:layout_height="20dp"
+            android:visibility="gone" />
+        <TextView android:id="@+id/picker_status"
+            android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:layout_marginStart="8dp"
+            android:text="@string/picker_suggested"
+            android:textColor="#FFF2A93B" android:textSize="14sp" />
+    </LinearLayout>
+    <ListView android:id="@+id/picker_list"
+        android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:divider="#33FFFFFF" android:dividerHeight="1dp" />
+</LinearLayout>

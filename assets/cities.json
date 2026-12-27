@@ -1,0 +1,586 @@
+[
+ {
+  "name": "Taipei",
+  "zh": "台北",
+  "country": "Taiwan",
+  "tz": "Asia/Taipei",
+  "lat": 25.033,
+  "lon": 121.5654
+ },
+ {
+  "name": "New Taipei",
+  "zh": "新北",
+  "country": "Taiwan",
+  "tz": "Asia/Taipei",
+  "lat": 25.0169,
+  "lon": 121.4628
+ },
+ {
+  "name": "Taoyuan",
+  "zh": "桃園",
+  "country": "Taiwan",
+  "tz": "Asia/Taipei",
+  "lat": 24.9936,
+  "lon": 121.301
+ },
+ {
+  "name": "Taichung",
+  "zh": "台中",
+  "country": "Taiwan",
+  "tz": "Asia/Taipei",
+  "lat": 24.1372,
+  "lon": 120.6869
+ },
+ {
+  "name": "Tainan",
+  "zh": "台南",
+  "country": "Taiwan",
+  "tz": "Asia/Taipei",
+  "lat": 22.9999,
+  "lon": 120.227
+ },
+ {
+  "name": "Kaohsiung",
+  "zh": "高雄",
+  "country": "Taiwan",
+  "tz": "Asia/Taipei",
+  "lat": 22.6273,
+  "lon": 120.3014
+ },
+ {
+  "name": "Hsinchu",
+  "zh": "新竹",
+  "country": "Taiwan",
+  "tz": "Asia/Taipei",
+  "lat": 24.8138,
+  "lon": 120.9675
+ },
+ {
+  "name": "Keelung",
+  "zh": "基隆",
+  "country": "Taiwan",
+  "tz": "Asia/Taipei",
+  "lat": 25.1276,
+  "lon": 121.7392
+ },
+ {
+  "name": "Chiayi",
+  "zh": "嘉義",
+  "country": "Taiwan",
+  "tz": "Asia/Taipei",
+  "lat": 23.4801,
+  "lon": 120.4491
+ },
+ {
+  "name": "Hualien",
+  "zh": "花蓮",
+  "country": "Taiwan",
+  "tz": "Asia/Taipei",
+  "lat": 23.9772,
+  "lon": 121.6044
+ },
+ {
+  "name": "Taitung",
+  "zh": "台東",
+  "country": "Taiwan",
+  "tz": "Asia/Taipei",
+  "lat": 22.7554,
+  "lon": 121.1444
+ },
+ {
+  "name": "Yilan",
+  "zh": "宜蘭",
+  "country": "Taiwan",
+  "tz": "Asia/Taipei",
+  "lat": 24.757,
+  "lon": 121.753
+ },
+ {
+  "name": "Barcelona",
+  "zh": "巴塞隆納",
+  "country": "Spain",
+  "tz": "Europe/Madrid",
+  "lat": 41.3874,
+  "lon": 2.1686
+ },
+ {
+  "name": "Madrid",
+  "zh": "馬德里",
+  "country": "Spain",
+  "tz": "Europe/Madrid",
+  "lat": 40.4168,
+  "lon": -3.7038
+ },
+ {
+  "name": "Berlin",
+  "zh": "柏林",
+  "country": "Germany",
+  "tz": "Europe/Berlin",
+  "lat": 52.52,
+  "lon": 13.405
+ },
+ {
+  "name": "Hamburg",
+  "zh": "漢堡",
+  "country": "Germany",
+  "tz": "Europe/Berlin",
+  "lat": 53.5511,
+  "lon": 9.9937
+ },
+ {
+  "name": "Munich",
+  "zh": "慕尼黑",
+  "country": "Germany",
+  "tz": "Europe/Berlin",
+  "lat": 48.1372,
+  "lon": 11.5756
+ },
+ {
+  "name": "Frankfurt",
+  "zh": "法蘭克福",
+  "country": "Germany",
+  "tz": "Europe/Berlin",
+  "lat": 50.1109,
+  "lon": 8.6821
+ },
+ {
+  "name": "Cologne",
+  "zh": "科隆",
+  "country": "Germany",
+  "tz": "Europe/Berlin",
+  "lat": 50.9375,
+  "lon": 6.9603
+ },
+ {
+  "name": "Stuttgart",
+  "zh": "斯圖加特",
+  "country": "Germany",
+  "tz": "Europe/Berlin",
+  "lat": 48.7758,
+  "lon": 9.1829
+ },
+ {
+  "name": "Dusseldorf",
+  "zh": "杜塞道夫",
+  "country": "Germany",
+  "tz": "Europe/Berlin",
+  "lat": 51.2277,
+  "lon": 6.7735
+ },
+ {
+  "name": "Sendai",
+  "zh": "仙台",
+  "country": "Japan",
+  "tz": "Asia/Tokyo",
+  "lat": 38.2682,
+  "lon": 140.8694
+ },
+ {
+  "name": "Tokyo",
+  "zh": "東京",
+  "country": "Japan",
+  "tz": "Asia/Tokyo",
+  "lat": 35.6762,
+  "lon": 139.6503
+ },
+ {
+  "name": "Osaka",
+  "zh": "大阪",
+  "country": "Japan",
+  "tz": "Asia/Tokyo",
+  "lat": 34.6937,
+  "lon": 135.5023
+ },
+ {
+  "name": "Kyoto",
+  "zh": "京都",
+  "country": "Japan",
+  "tz": "Asia/Tokyo",
+  "lat": 35.0116,
+  "lon": 135.7681
+ },
+ {
+  "name": "Nagoya",
+  "zh": "名古屋",
+  "country": "Japan",
+  "tz": "Asia/Tokyo",
+  "lat": 35.1815,
+  "lon": 136.9066
+ },
+ {
+  "name": "Fukuoka",
+  "zh": "福岡",
+  "country": "Japan",
+  "tz": "Asia/Tokyo",
+  "lat": 33.5902,
+  "lon": 130.4017
+ },
+ {
+  "name": "Sapporo",
+  "zh": "札幌",
+  "country": "Japan",
+  "tz": "Asia/Tokyo",
+  "lat": 43.0618,
+  "lon": 141.3545
+ },
+ {
+  "name": "Seoul",
+  "zh": "首爾",
+  "country": "South Korea",
+  "tz": "Asia/Seoul",
+  "lat": 37.5665,
+  "lon": 126.978
+ },
+ {
+  "name": "Busan",
+  "zh": "釜山",
+  "country": "South Korea",
+  "tz": "Asia/Seoul",
+  "lat": 35.1796,
+  "lon": 129.0756
+ },
+ {
+  "name": "Hong Kong",
+  "zh": "香港",
+  "country": "Hong Kong",
+  "tz": "Asia/Hong_Kong",
+  "lat": 22.3193,
+  "lon": 114.1694
+ },
+ {
+  "name": "Macau",
+  "zh": "澳門",
+  "country": "Macau",
+  "tz": "Asia/Macau",
+  "lat": 22.1987,
+  "lon": 113.5439
+ },
+ {
+  "name": "Beijing",
+  "zh": "北京",
+  "country": "China",
+  "tz": "Asia/Shanghai",
+  "lat": 39.9042,
+  "lon": 116.4074
+ },
+ {
+  "name": "Shanghai",
+  "zh": "上海",
+  "country": "China",
+  "tz": "Asia/Shanghai",
+  "lat": 31.2304,
+  "lon": 121.4737
+ },
+ {
+  "name": "Guangzhou",
+  "zh": "廣州",
+  "country": "China",
+  "tz": "Asia/Shanghai",
+  "lat": 23.1291,
+  "lon": 113.2644
+ },
+ {
+  "name": "Shenzhen",
+  "zh": "深圳",
+  "country": "China",
+  "tz": "Asia/Shanghai",
+  "lat": 22.5431,
+  "lon": 114.0579
+ },
+ {
+  "name": "Bangkok",
+  "zh": "曼谷",
+  "country": "Thailand",
+  "tz": "Asia/Bangkok",
+  "lat": 13.7563,
+  "lon": 100.5018
+ },
+ {
+  "name": "Chiang Mai",
+  "zh": "清邁",
+  "country": "Thailand",
+  "tz": "Asia/Bangkok",
+  "lat": 18.7883,
+  "lon": 98.9853
+ },
+ {
+  "name": "Phuket",
+  "zh": "普吉",
+  "country": "Thailand",
+  "tz": "Asia/Bangkok",
+  "lat": 7.8804,
+  "lon": 98.3923
+ },
+ {
+  "name": "Ho Chi Minh City",
+  "zh": "胡志明市",
+  "country": "Vietnam",
+  "tz": "Asia/Ho_Chi_Minh",
+  "lat": 10.8231,
+  "lon": 106.6297
+ },
+ {
+  "name": "Hanoi",
+  "zh": "河內",
+  "country": "Vietnam",
+  "tz": "Asia/Ho_Chi_Minh",
+  "lat": 21.0278,
+  "lon": 105.8342
+ },
+ {
+  "name": "Da Nang",
+  "zh": "峴港",
+  "country": "Vietnam",
+  "tz": "Asia/Ho_Chi_Minh",
+  "lat": 16.0544,
+  "lon": 108.2022
+ },
+ {
+  "name": "Kuala Lumpur",
+  "zh": "吉隆坡",
+  "country": "Malaysia",
+  "tz": "Asia/Kuala_Lumpur",
+  "lat": 3.139,
+  "lon": 101.6869
+ },
+ {
+  "name": "Penang",
+  "zh": "檳城",
+  "country": "Malaysia",
+  "tz": "Asia/Kuala_Lumpur",
+  "lat": 5.4164,
+  "lon": 100.3327
+ },
+ {
+  "name": "Singapore",
+  "zh": "新加坡",
+  "country": "Singapore",
+  "tz": "Asia/Singapore",
+  "lat": 1.3521,
+  "lon": 103.8198
+ },
+ {
+  "name": "Jakarta",
+  "zh": "雅加達",
+  "country": "Indonesia",
+  "tz": "Asia/Jakarta",
+  "lat": -6.2088,
+  "lon": 106.8456
+ },
+ {
+  "name": "Denpasar",
+  "zh": "峇里島",
+  "country": "Indonesia",
+  "tz": "Asia/Makassar",
+  "lat": -8.6705,
+  "lon": 115.2126
+ },
+ {
+  "name": "Bengaluru",
+  "zh": "班加羅爾",
+  "country": "India",
+  "tz": "Asia/Kolkata",
+  "lat": 12.9716,
+  "lon": 77.5946
+ },
+ {
+  "name": "Chennai",
+  "zh": "清奈",
+  "country": "India",
+  "tz": "Asia/Kolkata",
+  "lat": 13.0827,
+  "lon": 80.2707
+ },
+ {
+  "name": "Delhi",
+  "zh": "德里",
+  "country": "India",
+  "tz": "Asia/Kolkata",
+  "lat": 28.6139,
+  "lon": 77.209
+ },
+ {
+  "name": "Mumbai",
+  "zh": "孟買",
+  "country": "India",
+  "tz": "Asia/Kolkata",
+  "lat": 19.076,
+  "lon": 72.8777
+ },
+ {
+  "name": "Hyderabad",
+  "zh": "海德拉巴",
+  "country": "India",
+  "tz": "Asia/Kolkata",
+  "lat": 17.385,
+  "lon": 78.4867
+ },
+ {
+  "name": "Istanbul",
+  "zh": "伊斯坦堡",
+  "country": "Turkey",
+  "tz": "Europe/Istanbul",
+  "lat": 41.0082,
+  "lon": 28.9784
+ },
+ {
+  "name": "Ankara",
+  "zh": "安卡拉",
+  "country": "Turkey",
+  "tz": "Europe/Istanbul",
+  "lat": 39.9334,
+  "lon": 32.8597
+ },
+ {
+  "name": "Dubai",
+  "zh": "杜拜",
+  "country": "UAE",
+  "tz": "Asia/Dubai",
+  "lat": 25.2048,
+  "lon": 55.2708
+ },
+ {
+  "name": "Doha",
+  "zh": "杜哈",
+  "country": "Qatar",
+  "tz": "Asia/Qatar",
+  "lat": 25.2854,
+  "lon": 51.531
+ },
+ {
+  "name": "London",
+  "zh": "倫敦",
+  "country": "United Kingdom",
+  "tz": "Europe/London",
+  "lat": 51.5074,
+  "lon": -0.1278
+ },
+ {
+  "name": "Paris",
+  "zh": "巴黎",
+  "country": "France",
+  "tz": "Europe/Paris",
+  "lat": 48.8566,
+  "lon": 2.3522
+ },
+ {
+  "name": "Amsterdam",
+  "zh": "阿姆斯特丹",
+  "country": "Netherlands",
+  "tz": "Europe/Amsterdam",
+  "lat": 52.3676,
+  "lon": 4.9041
+ },
+ {
+  "name": "Zurich",
+  "zh": "蘇黎世",
+  "country": "Switzerland",
+  "tz": "Europe/Zurich",
+  "lat": 47.3769,
+  "lon": 8.5417
+ },
+ {
+  "name": "Vienna",
+  "zh": "維也納",
+  "country": "Austria",
+  "tz": "Europe/Vienna",
+  "lat": 48.2082,
+  "lon": 16.3738
+ },
+ {
+  "name": "Prague",
+  "zh": "布拉格",
+  "country": "Czechia",
+  "tz": "Europe/Prague",
+  "lat": 50.0755,
+  "lon": 14.4378
+ },
+ {
+  "name": "Devine",
+  "zh": "德凡",
+  "country": "Texas, USA",
+  "tz": "America/Chicago",
+  "lat": 29.1397,
+  "lon": -98.9061
+ },
+ {
+  "name": "San Antonio",
+  "zh": "聖安東尼奧",
+  "country": "Texas, USA",
+  "tz": "America/Chicago",
+  "lat": 29.4241,
+  "lon": -98.4936
+ },
+ {
+  "name": "Houston",
+  "zh": "休士頓",
+  "country": "Texas, USA",
+  "tz": "America/Chicago",
+  "lat": 29.7604,
+  "lon": -95.3698
+ },
+ {
+  "name": "Chicago",
+  "zh": "芝加哥",
+  "country": "USA",
+  "tz": "America/Chicago",
+  "lat": 41.8781,
+  "lon": -87.6298
+ },
+ {
+  "name": "New York",
+  "zh": "紐約",
+  "country": "USA",
+  "tz": "America/New_York",
+  "lat": 40.7128,
+  "lon": -74.006
+ },
+ {
+  "name": "Los Angeles",
+  "zh": "洛杉磯",
+  "country": "USA",
+  "tz": "America/Los_Angeles",
+  "lat": 34.0522,
+  "lon": -118.2437
+ },
+ {
+  "name": "San Francisco",
+  "zh": "舊金山",
+  "country": "USA",
+  "tz": "America/Los_Angeles",
+  "lat": 37.7749,
+  "lon": -122.4194
+ },
+ {
+  "name": "Seattle",
+  "zh": "西雅圖",
+  "country": "USA",
+  "tz": "America/Los_Angeles",
+  "lat": 47.6062,
+  "lon": -122.3321
+ },
+ {
+  "name": "Vancouver",
+  "zh": "溫哥華",
+  "country": "Canada",
+  "tz": "America/Vancouver",
+  "lat": 49.2827,
+  "lon": -123.1207
+ },
+ {
+  "name": "Sydney",
+  "zh": "雪梨",
+  "country": "Australia",
+  "tz": "Australia/Sydney",
+  "lat": -33.8688,
+  "lon": 151.2093
+ },
+ {
+  "name": "Melbourne",
+  "zh": "墨爾本",
+  "country": "Australia",
+  "tz": "Australia/Melbourne",
+  "lat": -37.8136,
+  "lon": 144.9631
+ }
+]
