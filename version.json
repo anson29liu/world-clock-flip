@@ -1,7 +1,7 @@
 {
-  "versionCode": 11,
-  "versionName": "1.10",
-  "apkUrl": "https://github.com/anson29liu/world-clock-flip/releases/download/v1.10/WorldClockFlip.apk",
-  "sha256": "cf99eef849436aea55367d24264596eb99fe412b4f02cc625c2fef853de1990b",
-  "releaseNotes": "v1.10：線上更新來源指向公開 GitHub repo，之後更新不用手動下載；4×4 響應式版面、專用預覽、三層卡片視覺、天氣每 6 小時更新。"
+  "versionCode": 12,
+  "versionName": "1.11",
+  "apkUrl": "https://github.com/anson29liu/world-clock-flip/releases/download/v1.11/WorldClockFlip.apk",
+  "sha256": "c088aa68a1c381fe58b1c3d018c0a15a78c6376bea6992677c7dd0d9cbbaefcf",
+  "releaseNotes": "v1.11：修正窄寬 Nova 格子版面全錯——響應式改以寬度為主要縮放因子，文字依實際欄寬動態縮字不截斷，三卡窄寬時間改垂直堆疊，卡片時間列保底不裁切。"
 }

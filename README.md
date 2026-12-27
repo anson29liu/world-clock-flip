@@ -137,6 +137,17 @@
 格式：`## vX.Y（YYYY-MM-DD）`＋條列變更；`version.json` 的
 `releaseNotes` 放同一段摘要，App 更新提示會顯示。
 
+## 技術備註
+
+- 響應式目前以 onAppWidgetOptionsChanged 讀實際寬高、App 端量測縮字實作；長期可評估 Android 12+ RemoteViews SizeF map 多版面方案，現階段不做（維護成本與 Nova 相容性未驗證）。
+- 不使用 XML autoSize（RemoteViews 支援不可靠），縮字一律 App 端 setTextViewTextSize。
+
+## v1.11（2026-12-27）
+
+- 修正窄寬 Nova 格子版面：響應式以寬度為主要縮放因子（窄 <300dp／正常 300–360／寬 >360），高度只封頂不放大
+- 所有文字依實際欄寬量測動態縮字：位置名、大溫度、城市名、國家單行不截斷，直式膠囊縮小不消失
+- 卡片時間列保底完整顯示，天氣欄同步縮放，狀況底與時間底切齊
+
 ## v1.10（2026-12-27）
 - 線上更新來源指向公開 repo（anson29liu/world-clock-flip）的 version.json
 - 完整原始碼與文件公開，免費分享

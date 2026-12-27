@@ -9,6 +9,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -395,6 +397,77 @@ public class WidgetProvider extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+
+    /** Width-first layout metrics: Nova's real cell width is the main
+     *  scaling factor; height only caps it, never inflates past width. */
+    static class Metrics {
+        float scale, rootPad, flipW, flipH, icon, capsuleW, leftAvail;
+        float cardW, cardPad, innerW;
+    }
+
+    private static float clamp(float v, float lo, float hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    /** Largest sp (<= base, >= min) whose measured width fits availDp.
+     *  Paint measures at 100px; width in dp = measure * sp * fontScale
+     *  / 100. 11% safety margin: Nova's reported width can exceed the
+     *  usable width by 8-24dp. fontScale is clamped 0.9-1.15 because
+     *  Android 14+ scales large text non-linearly; dividing by the raw
+     *  scale would over-shrink. Output stays COMPLEX_UNIT_SP so the
+     *  system applies fontScale once, exactly as measured here. */
+    static float fitSp(String text, float availDp, float base, float min,
+                       boolean bold, float fontScale) {
+        if (text == null || text.isEmpty() || availDp <= 0) return min;
+        Paint paint = new Paint();
+        paint.setTextSize(100f);
+        paint.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        float w100 = paint.measureText(text);
+        if (w100 <= 0) return base;
+        float fit = availDp * 0.89f * 100f / (w100 * clamp(fontScale, 0.9f, 1.15f));
+        return clamp(fit, min, base);
+    }
+
+    static float textWidthDp(String text, float sp, boolean bold,
+                             float fontScale) {
+        Paint paint = new Paint();
+        paint.setTextSize(100f);
+        paint.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        return paint.measureText(text) * sp * clamp(fontScale, 0.9f, 1.15f) / 100f;
+    }
+
+    private Metrics metrics(int widgetW, int widgetH, int cards, float fontScale) {
+        Metrics m = new Metrics();
+        float wScale = clamp(widgetW / 370f, 0.70f, 1.02f);
+        // Linear height interpolation, no 310dp cliff. No fontScale
+        // factor here: non-text sizes must not shrink with the system
+        // font, and text is fitted once in fitSp (no double comp).
+        float hScale = clamp(widgetH / 400f, 0.85f, 1.04f);
+        m.scale = Math.min(wScale, hScale);
+        m.rootPad = clamp(12f * m.scale, 8f, 13f);
+        m.flipW = clamp(62f * m.scale, 46f, 66f);
+        m.flipH = m.flipW * 1.24f;
+        m.icon = clamp(56f * m.scale, 34f, 66f);
+        m.capsuleW = clamp(34f * m.scale, 26f, 34f);
+        m.leftAvail = widgetW - 2 * m.rootPad - (2 * m.flipW + 6) - m.icon - 4;
+        // No fake-width floors: if the left column is starved, really
+        // shrink the weather icon first, then the flip cards.
+        if (m.leftAvail < 72f) {
+            float cut = Math.min(m.icon - 26f, 72f - m.leftAvail);
+            if (cut > 0) { m.icon -= cut; m.leftAvail += cut; }
+        }
+        if (m.leftAvail < 64f) {
+            float cut = Math.min(m.flipW - 40f, (64f - m.leftAvail) / 2f);
+            if (cut > 0) { m.flipW -= cut; m.flipH = m.flipW * 1.24f;
+                           m.leftAvail += 2 * cut; }
+        }
+        m.leftAvail = Math.max(36f, m.leftAvail);
+        m.cardW = (widgetW - 2 * m.rootPad - (cards - 1) * 8) / cards;
+        m.cardPad = clamp((cards == 3 ? 11f : 13f) * m.scale, 7f, 13f);
+        m.innerW = Math.max(28f, m.cardW - 2 * m.cardPad);
+        return m;
+    }
+
     private RemoteViews build(Context ctx, int widgetId) {
         boolean abroad = abroad(ctx);
         RemoteViews rv = new RemoteViews(ctx.getPackageName(),
@@ -406,10 +479,6 @@ public class WidgetProvider extends AppWidgetProvider {
         String country = p.getString("local_country", "Taiwan");
         String placeText = (place + "  ·  " + country).toUpperCase(Locale.ENGLISH);
         rv.setTextViewText(R.id.local_place, placeText);
-        float placeSp = placeText.length() > 30 ? 8f
-                : placeText.length() > 22 ? 9f
-                : placeText.length() > 16 ? 10f : 11f;
-        rv.setTextViewTextSize(R.id.local_place, TypedValue.COMPLEX_UNIT_SP, placeSp);
         rv.setTextViewText(R.id.local_date, DATE.format(now).toUpperCase(Locale.ENGLISH));
         rv.setTextViewText(R.id.flip_h, String.format(Locale.US, "%02d", now.getHour()));
         rv.setTextViewText(R.id.flip_m, String.format(Locale.US, "%02d", now.getMinute()));
@@ -436,7 +505,11 @@ public class WidgetProvider extends AppWidgetProvider {
         // Responsive tiers from the launcher's real size. Portrait width
         // is MIN_WIDTH and portrait height is MAX_HEIGHT (the min/max
         // pair swaps with orientation); fall back to the other value.
-        int widgetW = 330, widgetH = 400;
+        // First placement can report 0/stale options: fall back to the
+        // last known size, then a sane 320x400 default. Both onUpdate
+        // (via renderAll) and onAppWidgetOptionsChanged land here.
+        int widgetW = p.getInt("last_widget_w", 320);
+        int widgetH = p.getInt("last_widget_h", 400);
         try {
             Bundle opt = AppWidgetManager.getInstance(ctx)
                     .getAppWidgetOptions(widgetId);
@@ -446,26 +519,33 @@ public class WidgetProvider extends AppWidgetProvider {
             int maxH = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
             if (minW > 0) widgetW = minW; else if (maxW > 0) widgetW = maxW;
             if (maxH > 0) widgetH = maxH; else if (minH > 0) widgetH = minH;
+            p.edit().putInt("last_widget_w", widgetW)
+                    .putInt("last_widget_h", widgetH).apply();
         } catch (Exception ignored) {}
-        // 0 compact (short), 1 normal 4x4, 2 tall. Font-scale guard:
-        // system font enlargement shrinks our sizes a little instead of
-        // clipping digits/degree signs.
-        int tier = widgetH < 310 ? 0 : widgetH > 460 ? 2 : 1;
+        // Width is the primary scaling factor (narrow <300dp, normal
+        // 300-360, wide >360); height tier only caps scale and hides
+        // chips when short, so a tall-but-narrow Nova cell can never
+        // inflate text past its width again.
+        // Hysteresis on the chips tier so resizing across the boundary
+        // does not flicker; scale itself is continuous, no jump.
+        int prevTier = p.getInt("last_tier", 1);
+        int tier = prevTier == 0 ? (widgetH > 325 ? 1 : 0)
+                : (widgetH < 300 ? 0 : widgetH > 460 ? 2 : 1);
+        p.edit().putInt("last_tier", tier).apply();
         float fontScale = ctx.getResources().getConfiguration().fontScale;
-        float fs = fontScale > 1.15f ? (float) (1.0 / Math.sqrt(fontScale)) : 1f;
-        float scale = (tier == 0 ? 0.86f : tier == 2 ? 1.10f : 1f) * fs;
-        if (widgetW < 300) scale *= 0.92f;
-        applyResponsive(ctx, rv, tier, scale, cards);
-        int cardW = Math.max(70, (widgetW - 20 - (cards - 1) * 8) / cards);
+        Metrics m = metrics(widgetW, widgetH, cards, fontScale);
+        applyResponsive(ctx, rv, tier, m, cards, widgetH, fontScale,
+                placeText, p);
+        int cardW = Math.round(m.cardW);
         if (abroad) {
-            fillCard(ctx, rv, 1, Store.KAOHSIUNG, "home", true, true, cardW, scale);
-            fillCard(ctx, rv, 2, Store.slot(ctx, 1), "slot1", false, true, cardW, scale);
-            fillCard(ctx, rv, 3, Store.slot(ctx, 2), "slot2", false, true, cardW, scale);
+            fillCard(ctx, rv, 1, Store.KAOHSIUNG, "home", true, true, m, fontScale);
+            fillCard(ctx, rv, 2, Store.slot(ctx, 1), "slot1", false, true, m, fontScale);
+            fillCard(ctx, rv, 3, Store.slot(ctx, 2), "slot2", false, true, m, fontScale);
             rv.setOnClickPendingIntent(R.id.card2, pickerPI(ctx, 1));
             rv.setOnClickPendingIntent(R.id.card3, pickerPI(ctx, 2));
         } else {
-            fillCard(ctx, rv, 1, Store.slot(ctx, 1), "slot1", false, false, cardW, scale);
-            fillCard(ctx, rv, 2, Store.slot(ctx, 2), "slot2", false, false, cardW, scale);
+            fillCard(ctx, rv, 1, Store.slot(ctx, 1), "slot1", false, false, m, fontScale);
+            fillCard(ctx, rv, 2, Store.slot(ctx, 2), "slot2", false, false, m, fontScale);
             rv.setOnClickPendingIntent(R.id.card1, pickerPI(ctx, 1));
             rv.setOnClickPendingIntent(R.id.card2, pickerPI(ctx, 2));
         }
@@ -480,44 +560,76 @@ public class WidgetProvider extends AppWidgetProvider {
         }
     }
 
-    /** Size-tier adjustments within RemoteViews limits. Colours are
-     *  hard-coded (dark scrim, sky cards) so system dark mode cannot
-     *  break contrast; only sizes/visibility change here. */
+    /** Width-first sizing within RemoteViews limits. Every top-section
+     *  text is measured and shrunk to its real column width, so nothing
+     *  wraps or ellipsises in a narrow Nova cell. Colours are hard-coded
+     *  so system dark mode cannot break contrast. */
     private void applyResponsive(Context ctx, RemoteViews rv, int tier,
-                                 float scale, int cards) {
+                                 Metrics m, int cards, int widgetH,
+                                 float fontScale, String placeText,
+                                 SharedPreferences p) {
+        float scale = m.scale;
         // Short widget: chips row goes away before anything gets clipped.
         rv.setViewVisibility(R.id.chips_row,
                 tier == 0 ? View.GONE : View.VISIBLE);
+        rv.setTextViewTextSize(R.id.local_place, TypedValue.COMPLEX_UNIT_SP,
+                fitSp(placeText, m.leftAvail, 11f, 6.5f, false, fontScale));
+        String tempText = p.getString("local_temp", "--") + "°";
         rv.setTextViewTextSize(R.id.local_temp, TypedValue.COMPLEX_UNIT_SP,
-                52f * scale);
+                fitSp(tempText, m.leftAvail - m.capsuleW - 8,
+                        52f * scale, 24f, false, fontScale));
+        float capSp = fitSp("19°", m.capsuleW - 4, 12f * scale, 8f,
+                true, fontScale);
+        rv.setTextViewTextSize(R.id.local_lo, TypedValue.COMPLEX_UNIT_SP, capSp);
+        rv.setTextViewTextSize(R.id.local_hi, TypedValue.COMPLEX_UNIT_SP, capSp);
+        String condText = p.getString("local_cond", "—")
+                .toUpperCase(Locale.ENGLISH);
         rv.setTextViewTextSize(R.id.local_cond, TypedValue.COMPLEX_UNIT_SP,
-                14f * scale);
-        rv.setTextViewTextSize(R.id.flip_h, TypedValue.COMPLEX_UNIT_SP,
-                40f * scale);
-        rv.setTextViewTextSize(R.id.flip_m, TypedValue.COMPLEX_UNIT_SP,
-                40f * scale);
-        for (int chip : new int[]{R.id.chip_feels, R.id.chip_rain,
-                R.id.chip_sunset}) {
-            rv.setTextViewTextSize(chip, TypedValue.COMPLEX_UNIT_SP,
-                    12f * scale);
+                fitSp(condText, m.leftAvail, 14f * scale, 8f, true, fontScale));
+        float flipSp = fitSp("23", m.flipW - 8, 40f * scale, 20f,
+                true, fontScale);
+        rv.setTextViewTextSize(R.id.flip_h, TypedValue.COMPLEX_UNIT_SP, flipSp);
+        rv.setTextViewTextSize(R.id.flip_m, TypedValue.COMPLEX_UNIT_SP, flipSp);
+        rv.setTextViewTextSize(R.id.local_date, TypedValue.COMPLEX_UNIT_SP,
+                fitSp("SUN 27 DEC", 2 * m.flipW + 6, 12f * scale, 8f,
+                        false, fontScale));
+        float chipW = Math.max(50f, (2 * m.rootPad + 2 * m.leftAvail
+                + m.icon + 2 * m.flipW - 16) / 3f);
+        String[] chipTexts = {
+                "FEELS " + p.getString("local_feels", "--") + "°",
+                "RAIN " + p.getString("local_rain", "--") + "%",
+                "SUNSET " + p.getString("local_sunset", "--:--")};
+        int[] chipIds = {R.id.chip_feels, R.id.chip_rain, R.id.chip_sunset};
+        for (int i = 0; i < chipIds.length; i++) {
+            rv.setTextViewTextSize(chipIds[i], TypedValue.COMPLEX_UNIT_SP,
+                    fitSp(chipTexts[i], chipW - 10, 12f * scale, 8f,
+                            false, fontScale));
         }
         float dens = ctx.getResources().getDisplayMetrics().density;
-        int rootPad = Math.round((tier == 0 ? 9 : tier == 2 ? 14 : 12) * dens);
+        int rootPad = Math.round(m.rootPad * dens);
         rv.setViewPadding(R.id.widget_root, rootPad, rootPad, rootPad, rootPad);
+        int cardPad = Math.round(m.cardPad * dens);
+        for (int i = 1; i <= cards; i++) {
+            rv.setViewPadding(id("c" + i + "_content"),
+                    cardPad, cardPad, cardPad, cardPad);
+        }
         if (Build.VERSION.SDK_INT >= 31) {
-            // Flip cards, weather icon and the card halo stage follow
-            // the tier instead of leaving one big empty gap.
-            float flipW = 66f * scale, flipH = 82f * scale;
-            rv.setViewLayoutWidth(R.id.flip_h, flipW, TypedValue.COMPLEX_UNIT_DIP);
-            rv.setViewLayoutHeight(R.id.flip_h, flipH, TypedValue.COMPLEX_UNIT_DIP);
-            rv.setViewLayoutWidth(R.id.flip_m, flipW, TypedValue.COMPLEX_UNIT_DIP);
-            rv.setViewLayoutHeight(R.id.flip_m, flipH, TypedValue.COMPLEX_UNIT_DIP);
-            float wicon = 66f * scale;
-            rv.setViewLayoutWidth(R.id.local_wicon, wicon, TypedValue.COMPLEX_UNIT_DIP);
-            rv.setViewLayoutHeight(R.id.local_wicon, wicon, TypedValue.COMPLEX_UNIT_DIP);
+            rv.setViewLayoutWidth(R.id.flip_h, m.flipW, TypedValue.COMPLEX_UNIT_DIP);
+            rv.setViewLayoutHeight(R.id.flip_h, m.flipH, TypedValue.COMPLEX_UNIT_DIP);
+            rv.setViewLayoutWidth(R.id.flip_m, m.flipW, TypedValue.COMPLEX_UNIT_DIP);
+            rv.setViewLayoutHeight(R.id.flip_m, m.flipH, TypedValue.COMPLEX_UNIT_DIP);
+            rv.setViewLayoutWidth(R.id.local_wicon, m.icon, TypedValue.COMPLEX_UNIT_DIP);
+            rv.setViewLayoutHeight(R.id.local_wicon, m.icon, TypedValue.COMPLEX_UNIT_DIP);
+            // Capsule shrinks in narrow cells but never disappears.
+            rv.setViewLayoutWidth(R.id.local_capsule, m.capsuleW,
+                    TypedValue.COMPLEX_UNIT_DIP);
             boolean narrow = cards == 3;
-            float halo = (narrow ? 72f : 108f) * scale;
-            float big = (narrow ? 58f : 88f) * scale;
+            // Stage is capped by card width and widget height so it can
+            // shrink to nothing before ever squeezing the time row.
+            float halo = Math.min((narrow ? 72f : 108f) * scale,
+                    Math.min(m.cardW * 0.74f, widgetH * 0.24f));
+            float big = halo * 0.82f;
+            float decorW = Math.min((narrow ? 84f : 112f) * scale, m.cardW * 0.8f);
             for (int i = 1; i <= cards; i++) {
                 rv.setViewLayoutWidth(id("c" + i + "_halo"), halo,
                         TypedValue.COMPLEX_UNIT_DIP);
@@ -527,13 +639,29 @@ public class WidgetProvider extends AppWidgetProvider {
                         TypedValue.COMPLEX_UNIT_DIP);
                 rv.setViewLayoutHeight(id("c" + i + "_bigicon"), big,
                         TypedValue.COMPLEX_UNIT_DIP);
+                rv.setViewLayoutWidth(id("c" + i + "_decor"), decorW,
+                        TypedValue.COMPLEX_UNIT_DIP);
+                rv.setViewLayoutHeight(id("c" + i + "_decor"), decorW * 0.52f,
+                        TypedValue.COMPLEX_UNIT_DIP);
+                float wicon = clamp(17f * scale, 12f, 17f);
+                rv.setViewLayoutWidth(id("c" + i + "_wicon"), wicon,
+                        TypedValue.COMPLEX_UNIT_DIP);
+                rv.setViewLayoutHeight(id("c" + i + "_wicon"), wicon,
+                        TypedValue.COMPLEX_UNIT_DIP);
+                float landmark = clamp((narrow ? 18f : 22f) * scale, narrow ? 11f : 14f, 22f);
+                rv.setViewLayoutWidth(id("c" + i + "_icon"), landmark,
+                        TypedValue.COMPLEX_UNIT_DIP);
+                rv.setViewLayoutHeight(id("c" + i + "_icon"), landmark,
+                        TypedValue.COMPLEX_UNIT_DIP);
             }
         }
     }
 
     private void fillCard(Context ctx, RemoteViews rv, int idx, Store.City city,
-                          String prefix, boolean home, boolean narrow, int cardW,
-                          float scale) {
+                          String prefix, boolean home, boolean narrow, Metrics m,
+                          float fontScale) {
+        float scale = m.scale;
+        int cardW = Math.round(m.cardW);
         SharedPreferences p = Store.prefs(ctx);
         ZoneId zone;
         try {
@@ -605,44 +733,107 @@ public class WidgetProvider extends AppWidgetProvider {
         rv.setInt(id("c" + idx + "_vdivider"), "setBackgroundResource",
                 dark ? R.drawable.bg_accent : R.drawable.bg_accent_day);
 
-        setText(rv, idx, "name", city.name.toUpperCase(Locale.ENGLISH), ink);
-        int nameLen = city.name.length();
-        float nameSp = narrow
-                ? (nameLen > 15 ? 11f : nameLen > 11 ? 12.5f : 14f)
-                : (nameLen > 20 ? 12f : nameLen > 16 ? 14f : nameLen > 12 ? 16f : 18f);
+        float inner = m.innerW;
+        String nameText = city.name.toUpperCase(Locale.ENGLISH);
+        setText(rv, idx, "name", nameText, ink);
+        float landmark = clamp((narrow ? 18f : 22f) * scale, narrow ? 11f : 14f, 22f);
         rv.setTextViewTextSize(id("c" + idx + "_name"),
-                TypedValue.COMPLEX_UNIT_SP, nameSp * scale);
-        // Country left, date + time difference right, same row.
+                TypedValue.COMPLEX_UNIT_SP,
+                fitSp(nameText, inner - (narrow ? 12 : 16) - landmark - 4,
+                        (narrow ? 14f : 18f) * scale, 6f, true, fontScale));
+        // Country left, date + time difference right, same row. Date is
+        // measured first; country gets exactly what remains.
         String countryText = city.country.toUpperCase(Locale.ENGLISH);
         setText(rv, idx, "country", countryText, muted);
-        int countryLen = countryText.length();
-        rv.setTextViewTextSize(id("c" + idx + "_country"),
-                TypedValue.COMPLEX_UNIT_SP,
-                (narrow ? (countryLen > 12 ? 7.5f : countryLen > 9 ? 8.5f : 9.5f)
-                       : (countryLen > 12 ? 9.5f : countryLen > 9 ? 10f : 10.5f))
-                        * scale);
         String dateText = DATE_SHORT.format(t).toUpperCase(Locale.ENGLISH)
                 + (home ? " · HOME" : " · " + diff);
         setText(rv, idx, "date", dateText, muted);
+        float metaBase = (narrow ? 9.5f : 10.5f) * scale;
+        float dateSp = fitSp(dateText, inner * 0.62f, metaBase, 6f,
+                true, fontScale);
         rv.setTextViewTextSize(id("c" + idx + "_date"),
-                TypedValue.COMPLEX_UNIT_SP, (narrow ? 9f : 10.5f) * scale);
-        setText(rv, idx, "time", TIME.format(t), ink);
+                TypedValue.COMPLEX_UNIT_SP, dateSp);
+        float dateW = textWidthDp(dateText, dateSp, true, fontScale);
+        rv.setTextViewTextSize(id("c" + idx + "_country"),
+                TypedValue.COMPLEX_UNIT_SP,
+                fitSp(countryText, inner - dateW - (narrow ? 6 : 10),
+                        metaBase, 5f, true, fontScale));
+        // Time + weather column must fit the card together: reserve the
+        // weather column, fit the time into what is left.
+        String timeText = TIME.format(t);
+        setText(rv, idx, "time", timeText, ink);
+        // Reserve extra weather width when the temp can go negative
+        // ("-12°" is one glyph wider than the usual two digits).
+        float weatherW = narrow ? clamp(inner * 0.38f, 34f, 46f)
+                : clamp(inner * 0.36f, 38f, 52f);
+        if (temp < 0) weatherW += 6f;
+        float timeAvail = inner - weatherW - 10;
+        // Three narrow cards: time column too thin side-by-side, so
+        // stack time above weather instead of squeezing both.
+        boolean stacked = timeAvail < 42f;
+        rv.setViewVisibility(id("c" + idx + "_timerow"),
+                stacked ? View.GONE : View.VISIBLE);
+        rv.setViewVisibility(id("c" + idx + "_timerow_v"),
+                stacked ? View.VISIBLE : View.GONE);
+        // Measure with 88:88 (widest digits) + tnum in XML, so the
+        // fitted size never overflows when the minute rolls to 88-like
+        // widths. Stacked time gets the full inner width.
+        float timeSp = fitSp("88:88", stacked ? inner : timeAvail,
+                (narrow ? 24f : 36f) * scale, 13f, false, fontScale);
         rv.setTextViewTextSize(id("c" + idx + "_time"),
-                TypedValue.COMPLEX_UNIT_SP, (narrow ? 24f : 36f) * scale);
-        // Weather squeezed beside the time: icon+temp / condition (no range).
+                TypedValue.COMPLEX_UNIT_SP, timeSp);
         String wtempText = p.getString(prefix + "_temp", "--") + "°";
         setText(rv, idx, "wtemp", wtempText, ink);
+        float wicon = clamp(17f * scale, 12f, 17f);
         rv.setTextViewTextSize(id("c" + idx + "_wtemp"),
                 TypedValue.COMPLEX_UNIT_SP,
-                (narrow ? (wtempText.length() > 3 ? 11f : 13f)
-                       : (wtempText.length() > 3 ? 14f : 16f)) * scale);
+                fitSp(wtempText, weatherW - wicon - 2,
+                        (narrow ? 12.5f : 15f) * scale, 9f, true, fontScale));
         String cond = shortCond(p.getString(prefix + "_cond", "—"))
                 .toUpperCase(Locale.ENGLISH);
         setText(rv, idx, "wcond", cond, muted);
+        float condSp = fitSp(cond, weatherW,
+                (narrow ? 9f : 10.5f) * scale, 7f, true, fontScale);
         rv.setTextViewTextSize(id("c" + idx + "_wcond"),
+                TypedValue.COMPLEX_UNIT_SP, condSp);
+        // Bottom alignment without baselineAligned (which clipped the
+        // time digits to the weather column's height): row min-height
+        // follows the time size, condition bottom padding compensates
+        // the descent difference so its letter bottom = time bottom.
+        float dens2 = ctx.getResources().getDisplayMetrics().density;
+        int condPadPx = Math.round(Math.max(2f,
+                (timeSp - condSp) * 0.21f) * dens2);
+        rv.setViewPadding(id("c" + idx + "_wcond"), 0, 0, 0, condPadPx);
+        // NOTE: View.setMinimumHeight is NOT a @RemotableViewMethod;
+        // setInt reflection on it throws ActionException and the whole
+        // widget fails to load. XML android:minHeight is the floor;
+        // API 31+ setViewLayoutHeight gives the dynamic height.
+        if (Build.VERSION.SDK_INT >= 31) {
+            rv.setViewLayoutHeight(id("c" + idx + "_vdivider"),
+                    Math.max(18f, timeSp * 1.05f), TypedValue.COMPLEX_UNIT_DIP);
+            rv.setViewLayoutWidth(id("c" + idx + "_wcol"), weatherW,
+                    TypedValue.COMPLEX_UNIT_DIP);
+            rv.setViewLayoutHeight(id("c" + idx + (stacked ? "_timerow_v" : "_timerow")),
+                    stacked ? timeSp * 1.2f + condSp * 2.6f + 6f
+                            : Math.max(32f, timeSp * 1.25f),
+                    TypedValue.COMPLEX_UNIT_DIP);
+        }
+        // Mirror everything into the stacked arrangement.
+        setText(rv, idx, "time_v", timeText, ink);
+        setText(rv, idx, "wtemp_v", wtempText, ink);
+        setText(rv, idx, "wcond_v", cond, muted);
+        rv.setTextViewTextSize(id("c" + idx + "_time_v"),
+                TypedValue.COMPLEX_UNIT_SP, timeSp);
+        float wtempSpV = fitSp(wtempText, inner - wicon - 2,
+                (narrow ? 12.5f : 15f) * scale, 9f, true, fontScale);
+        rv.setTextViewTextSize(id("c" + idx + "_wtemp_v"),
+                TypedValue.COMPLEX_UNIT_SP, wtempSpV);
+        rv.setTextViewTextSize(id("c" + idx + "_wcond_v"),
                 TypedValue.COMPLEX_UNIT_SP,
-                (narrow ? (cond.length() > 7 ? 7.5f : 9f)
-                       : (cond.length() > 9 ? 9f : 10.5f)) * scale);
+                fitSp(cond, inner - wicon - textWidthDp(wtempText, wtempSpV, true, fontScale) - 8,
+                        (narrow ? 9f : 10.5f) * scale, 7f, true, fontScale));
+        rv.setImageViewResource(id("c" + idx + "_wicon_v"),
+                Net.weatherIconForCard(code, isDay, !dark));
 
         // Bright amber landmark on dark cards, darker amber on light cards.
         int icon = dark ? R.drawable.ic_city : R.drawable.ic_city_day;

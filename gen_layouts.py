@@ -45,22 +45,22 @@ def card(idx, narrow, margin, example=True):
                 <ImageView android:id="@+id/c{idx}_decor" android:layout_width="{decor_w}dp" android:layout_height="{decor_h}dp"
                     android:layout_gravity="top|end" android:clickable="false" android:focusable="false" android:src="@drawable/decor_rain" android:visibility="gone"/>
             </FrameLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+            <LinearLayout android:id="@+id/c{idx}_content" android:layout_width="match_parent" android:layout_height="match_parent"
                 android:orientation="vertical" android:padding="{pad}dp">
                 <TextView android:id="@+id/c{idx}_accent" android:layout_width="30dp" android:layout_height="4dp" android:background="@drawable/bg_accent_day"/>
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="7dp" android:layout_marginEnd="{16 if not narrow else 12}dp">
-                    <TextView android:id="@+id/c{idx}_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:maxWidth="{name_w}dp" android:text="{nm}" android:textSize="{name_sp}sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+                    <TextView android:id="@+id/c{idx}_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:text="{nm}" android:textSize="{name_sp}sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
                     <ImageView android:id="@+id/c{idx}_icon" android:layout_width="{icon}dp" android:layout_height="{icon}dp"
                         android:layout_marginStart="4dp" android:src="@drawable/{ci}"/>
                 </LinearLayout>
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="5dp">
                     <TextView android:id="@+id/c{idx}_country" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                        android:text="{ct}" android:textSize="{meta_sp}sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+                        android:text="{ct}" android:textSize="{meta_sp}sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
                     <TextView android:id="@+id/c{idx}_date" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:layout_marginStart="{meta_gap}dp" android:gravity="end" android:text="{dt}" android:textSize="{meta_sp}sp" android:textStyle="bold" android:maxLines="1"/>
+                        android:layout_marginStart="{meta_gap}dp" android:gravity="end" android:text="{dt}" android:textSize="{meta_sp}sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false"/>
                 </LinearLayout>
                 <TextView android:id="@+id/c{idx}_divider" android:layout_width="match_parent" android:layout_height="1dp"
                     android:layout_marginTop="9dp" android:layout_marginBottom="2dp" android:background="@drawable/bg_divider_day"/>
@@ -71,24 +71,42 @@ def card(idx, narrow, margin, example=True):
                     <ImageView android:id="@+id/c{idx}_bigicon" android:layout_width="{bigicon}dp" android:layout_height="{bigicon}dp"
                         android:layout_gravity="center" android:alpha="0.20" android:clickable="false" android:focusable="false" android:src="@drawable/{wi}"/>
                 </FrameLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="horizontal" android:gravity="bottom" android:baselineAligned="true">
+                <LinearLayout android:id="@+id/c{idx}_timerow" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="bottom" android:baselineAligned="false" android:minHeight="{44 if not narrow else 32}dp">
                     <TextView android:id="@+id/c{idx}_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:layout_gravity="bottom" android:includeFontPadding="false"
-                        android:text="{tm}" android:textSize="{time_sp}sp" android:maxLines="1"/>
+                        android:text="{tm}" android:textSize="{time_sp}sp" android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
                     <TextView android:id="@+id/c{idx}_vdivider" android:layout_width="2dp" android:layout_height="{div_h}dp"
                         android:layout_gravity="bottom" android:layout_marginBottom="{div_mb}dp" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:background="@drawable/bg_accent_day"/>
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                        android:layout_gravity="bottom" android:orientation="vertical" android:baselineAlignedChildIndex="1">
+                    <LinearLayout android:id="@+id/c{idx}_wcol" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:layout_gravity="bottom" android:orientation="vertical">
                         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
                             <ImageView android:id="@+id/c{idx}_wicon" android:layout_width="{wicon}dp" android:layout_height="{wicon}dp" android:src="@drawable/{wi}"/>
                             <TextView android:id="@+id/c{idx}_wtemp" android:layout_width="wrap_content" android:layout_height="wrap_content"
                                 android:layout_marginStart="2dp" android:includeFontPadding="false"
-                                android:text="{wt}" android:textSize="{wtemp_sp}sp" android:textStyle="bold" android:maxLines="1"/>
+                                android:text="{wt}" android:textSize="{wtemp_sp}sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
                         </LinearLayout>
                         <TextView android:id="@+id/c{idx}_wcond" android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:includeFontPadding="false" android:paddingBottom="{cond_pad}dp"
-                            android:text="{wc}" android:textSize="{wcond_sp}sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+                            android:text="{wc}" android:textSize="{wcond_sp}sp" android:textStyle="bold" android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
+                    </LinearLayout>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/c{idx}_timerow_v" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:visibility="gone">
+                    <TextView android:id="@+id/c{idx}_time_v" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:includeFontPadding="false" android:text="{tm}" android:textSize="{time_sp}sp"
+                        android:maxLines="1" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="2dp">
+                        <ImageView android:id="@+id/c{idx}_wicon_v" android:layout_width="{wicon}dp" android:layout_height="{wicon}dp" android:src="@drawable/{wi}"/>
+                        <TextView android:id="@+id/c{idx}_wtemp_v" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginStart="2dp" android:includeFontPadding="false"
+                            android:text="{wt}" android:textSize="{wtemp_sp}sp" android:textStyle="bold"
+                            android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
+                        <TextView android:id="@+id/c{idx}_wcond_v" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                            android:layout_marginStart="4dp" android:includeFontPadding="false"
+                            android:text="{wc}" android:textSize="{wcond_sp}sp" android:textStyle="bold"
+                            android:maxLines="1" android:singleLine="true" android:ellipsize="end"/>
                     </LinearLayout>
                 </LinearLayout>
                 <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.18"/>
@@ -128,6 +146,27 @@ def head_for(fname, example):
             '<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">',
             '<TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.22"/>\n'
             '    <LinearLayout android:id="@+id/chips_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">')
+    if 'local_capsule' not in head:
+        head = head.replace('<LinearLayout android:layout_width="34dp"',
+                            '<LinearLayout android:id="@+id/local_capsule" android:layout_width="34dp"', 1)
+    # Left text column is 0dp+weight=1 (already in XML) and the temp
+    # itself is 0dp+weight=1 so the capsule/flip column on the right
+    # always keeps its width; key texts get the no-wrap four-piece.
+    head = head.replace('android:id="@+id/local_temp" android:layout_width="wrap_content"',
+                        'android:id="@+id/local_temp" android:layout_width="0dp" android:layout_weight="1"')
+    for vid in ("local_place", "local_temp", "local_cond", "local_lo",
+                "local_hi", "local_date", "flip_h", "flip_m",
+                "chip_feels", "chip_rain", "chip_sunset"):
+        def _fix(m):
+            tag = m.group(1)
+            for attr in ('android:maxLines="1"', 'android:singleLine="true"',
+                         'android:ellipsize="end"',
+                         'android:includeFontPadding="false"'):
+                if attr.split('=')[0] not in tag:
+                    tag += ' ' + attr
+            return tag + m.group(2)
+        head = re.sub(r'(android:id="@\+id/' + vid + r'"[^>]*?)(/?>)',
+                      _fix, head, flags=re.S)
     if example:
         for vid, text in EXAMPLE_HEAD.items():
             head = re.sub(r'(android:id="@\+id/' + vid + r'"[^>]*?android:text=")[^"]*(")',
