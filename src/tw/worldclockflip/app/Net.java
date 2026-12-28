@@ -15,7 +15,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 public class Net {
     public static String get(String url) throws Exception {
@@ -81,11 +83,13 @@ public class Net {
     }
 
     /**
-     * Fetch weather for a place and cache display strings under prefix.
-     * Returns true only when fresh data was cached, so the caller can
-     * schedule a sooner retry instead of waiting the full interval.
+     * Fetch weather for a place and return staged display values under
+     * prefix, or null on failure. Nothing is written here: the caller
+     * commits local + all cards together only when the whole attempt
+     * succeeds, so a failure preserves the complete old data.
      */
-    public static boolean fetchWeather(Context ctx, String prefix, double lat, double lon) {
+    public static Map<String, Object> fetchWeatherData(
+            String prefix, double lat, double lon) {
         try {
             String url = String.format(Locale.US,
                     "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
@@ -122,29 +126,51 @@ public class Net {
             if (sunrise.length() >= 16) sunrise = sunrise.substring(11, 16);
             String sunset = daily.getJSONArray("sunset").getString(0);
             if (sunset.length() >= 16) sunset = sunset.substring(11, 16);
-            Store.prefs(ctx).edit()
-                    .putString(prefix + "_temp", String.valueOf(Math.round(cur.getDouble("temperature_2m"))))
-                    .putString(prefix + "_feels", String.valueOf(Math.round(cur.getDouble("apparent_temperature"))))
-                    .putString(prefix + "_cond", condition(code))
-                    .putInt(prefix + "_code", code)
-                    .putBoolean(prefix + "_isday", isDay)
-                    .putString(prefix + "_rain", rain)
-                    .putString(prefix + "_hi", String.valueOf(Math.round(
-                            daily.getJSONArray("temperature_2m_max").getDouble(0))))
-                    .putString(prefix + "_lo", String.valueOf(Math.round(
-                            daily.getJSONArray("temperature_2m_min").getDouble(0))))
-                    .putString(prefix + "_sunrise", sunrise)
-                    .putString(prefix + "_sunset", sunset)
-                    .putFloat(prefix + "_wind", (float) wind)
-                    .putFloat(prefix + "_gust", (float) gust)
-                    .putFloat(prefix + "_precip", (float) precip)
-                    .putInt(prefix + "_rainprob", rainProb)
-                    .apply();
-            return true;
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put(prefix + "_temp", String.valueOf(Math.round(cur.getDouble("temperature_2m"))));
+            out.put(prefix + "_feels", String.valueOf(Math.round(cur.getDouble("apparent_temperature"))));
+            out.put(prefix + "_cond", condition(code));
+            out.put(prefix + "_code", code);
+            out.put(prefix + "_isday", isDay);
+            out.put(prefix + "_rain", rain);
+            out.put(prefix + "_hi", String.valueOf(Math.round(
+                    daily.getJSONArray("temperature_2m_max").getDouble(0))));
+            out.put(prefix + "_lo", String.valueOf(Math.round(
+                    daily.getJSONArray("temperature_2m_min").getDouble(0))));
+            out.put(prefix + "_sunrise", sunrise);
+            out.put(prefix + "_sunset", sunset);
+            out.put(prefix + "_wind", (float) wind);
+            out.put(prefix + "_gust", (float) gust);
+            out.put(prefix + "_precip", (float) precip);
+            out.put(prefix + "_rainprob", rainProb);
+            return out;
         } catch (Exception ignored) {
-            // keep cached values, report failure for sooner retry
-            return false;
+            // Staged only: cached values stay untouched on failure.
+            return null;
         }
+    }
+
+    /** Compatibility wrapper for a single-place fetch. */
+    public static boolean fetchWeather(Context ctx, String prefix,
+                                       double lat, double lon) {
+        Map<String, Object> data = fetchWeatherData(prefix, lat, lon);
+        if (data == null) return false;
+        applyStaged(Store.prefs(ctx).edit(), data).apply();
+        return true;
+    }
+
+    static SharedPreferences.Editor applyStaged(
+            SharedPreferences.Editor e, Map<String, Object> data) {
+        if (data == null) return e;
+        for (Map.Entry<String, Object> en : data.entrySet()) {
+            Object v = en.getValue();
+            if (v instanceof String) e.putString(en.getKey(), (String) v);
+            else if (v instanceof Integer) e.putInt(en.getKey(), (Integer) v);
+            else if (v instanceof Long) e.putLong(en.getKey(), (Long) v);
+            else if (v instanceof Float) e.putFloat(en.getKey(), (Float) v);
+            else if (v instanceof Boolean) e.putBoolean(en.getKey(), (Boolean) v);
+        }
+        return e;
     }
 
     /** English place name for coordinates via Android Geocoder (no API key). */

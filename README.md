@@ -48,6 +48,12 @@ in-app — no need to download an APK by hand every time.
 - **Tap actions**:
   - Tap the flip clock → opens the Google Clock alarms page, handy
     for setting alarms.
+  - Tap the temperature / weather icon / condition (top left) →
+    refreshes the weather immediately (local + both cities),
+    bypassing the 6-hour schedule; the source pill shows
+    UPDATING while fetching, then CWA / Open-Meteo again, or
+    FAILED briefly if the fetch fails (old values are kept).
+    Repeated taps within 30 seconds do not refetch.
   - Tap a city card → opens the city picker; search any city
     (Chinese or English, e.g. 「東京」 or `Munich`), backed by a
     built-in offline city table plus online search; the selection
@@ -107,8 +113,9 @@ in-app — no need to download an APK by hand every time.
 - **Change a city**: tap any city card → search (Chinese or English)
   → tap to apply; weather refetches immediately. The built-in city
   table still works offline.
-- **Refresh weather manually**: open the app and tap
-  "Update widget now". Normally unnecessary — it updates every
+- **Refresh weather manually**: tap the temperature or weather
+  icon at the top left of the widget (or open the app and tap
+  "Update widget now"). Normally unnecessary — it updates every
   6 hours on its own.
 - **Travelling**: after landing, local time follows the destination
   automatically and the cards switch to 3 (Taiwan first). If no
@@ -358,6 +365,11 @@ prompt.
    constant points to).
 5. Open the app on a phone and verify it picks up the new-version
    prompt.
+
+## v1.18 (2026-12-29)
+
+- Robustness: per-widget PendingIntents and pill state, elapsed-time debounce, attempt sequencing (a superseded fetch cannot overwrite newer data), staged all-or-nothing weather commit (failure keeps the complete old data), inexact 8-second FAILED clear with attempt check, and goAsync background fetching.
+- Tap the top temperature / weather icon / condition / source pill to refresh the weather immediately (local CWA/Open-Meteo plus both city cards), bypassing the 6-hour schedule. The pill shows UPDATING while fetching and FAILED briefly on failure (old data kept); taps are debounced to one fetch per 30 seconds. Flip-clock alarm and city-card picker taps are unchanged.
 
 ## v1.17 (2026-12-28)
 

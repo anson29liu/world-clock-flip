@@ -164,6 +164,44 @@ public class CwaHarness {
           new String[]{"不存在區"}, 22.575, 120.318, diagNear);
         check("resolve same-county nearest", res != null && "高雄市".equals(res[0]));
         check("resolve diagNear filled", diagNear[0] != null && "前鎮區".equals(diagNear[0][1]));
+        // --- v1.18 tap-to-refresh rules ---
+        Class<?> wp = Class.forName("tw.worldclockflip.app.WidgetProvider");
+        Method tapAllowed = wp.getDeclaredMethod("tapAllowed", long.class, long.class);
+        tapAllowed.setAccessible(true);
+        check("tap first allowed", (Boolean) tapAllowed.invoke(null, 100000L, 0L));
+        check("tap within 30s debounced", !(Boolean) tapAllowed.invoke(null, 129999L, 100000L));
+        check("tap at 30s allowed", (Boolean) tapAllowed.invoke(null, 130000L, 100000L));
+        check("tap after 30s allowed", (Boolean) tapAllowed.invoke(null, 200000L, 100000L));
+        Method tapPill = wp.getDeclaredMethod("tapPillText", String.class, long.class, long.class);
+        tapPill.setAccessible(true);
+        check("pill updating", "UPDATING".equals(tapPill.invoke(null, "updating", 1000L, 999999L)));
+        check("pill failed fresh", "FAILED".equals(tapPill.invoke(null, "failed", 1000L, 8000L)));
+        check("pill failed expired", tapPill.invoke(null, "failed", 1000L, 9000L) == null);
+        check("pill idle null", tapPill.invoke(null, "", 0L, 1000L) == null);
+        check("pill unknown null", tapPill.invoke(null, "bogus", 1000L, 1000L) == null);
+        // --- v1.18 three-way verification fixes ---
+        check("tap elapsed reboot allowed", (Boolean) tapAllowed.invoke(null, 5000L, 100000L));
+        check("pill failed reboot expired", tapPill.invoke(null, "failed", 100000L, 5000L) == null);
+        Method clearDue = wp.getDeclaredMethod("tapClearDue", String.class, long.class, long.class, long.class, long.class);
+        clearDue.setAccessible(true);
+        check("clear due own attempt", (Boolean) clearDue.invoke(null, "failed", 7L, 7L, 1000L, 9000L));
+        check("clear early not due", !(Boolean) clearDue.invoke(null, "failed", 7L, 7L, 1000L, 8999L));
+        check("clear stale attempt ignored", !(Boolean) clearDue.invoke(null, "failed", 8L, 7L, 1000L, 99999L));
+        check("clear updating ignored", !(Boolean) clearDue.invoke(null, "updating", 7L, 7L, 1000L, 99999L));
+        Method attemptCurrent = wp.getDeclaredMethod("attemptCurrent", long.class, long.class);
+        attemptCurrent.setAccessible(true);
+        check("attempt newest commits", (Boolean) attemptCurrent.invoke(null, 9L, 9L));
+        check("attempt superseded blocked", !(Boolean) attemptCurrent.invoke(null, 8L, 9L));
+        check("attempt zero blocked", !(Boolean) attemptCurrent.invoke(null, 0L, 0L));
+        Method widgetUri = wp.getDeclaredMethod("widgetUri", String.class, int.class, long.class);
+        widgetUri.setAccessible(true);
+        check("pi uri per widget", !widgetUri.invoke(null, "tap-refresh", 11, 0L)
+                .equals(widgetUri.invoke(null, "tap-refresh", 12, 0L)));
+        check("pi uri per attempt", !widgetUri.invoke(null, "tap-clear", 11, 7L)
+                .equals(widgetUri.invoke(null, "tap-clear", 11, 8L)));
+        Method tapCode = wp.getDeclaredMethod("tapRequestCode", int.class);
+        tapCode.setAccessible(true);
+        check("tap request code 51+id", ((Integer) tapCode.invoke(null, 11)) == 62);
         System.out.println(pass+" passed, "+fail+" failed");
         if (fail>0) System.exit(1);
     }

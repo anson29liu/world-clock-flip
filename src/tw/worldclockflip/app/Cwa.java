@@ -19,6 +19,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.security.KeyStore;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -816,53 +817,61 @@ public class Cwa {
     }
 
     /**
-     * Try CWA for the local place. On success overrides the local_*
-     * display cache (temp/feels/cond/code/rain/hi/lo) but NOT
-     * local_source — the caller writes that uniformly. Sunrise/
-     * sunset/wind stay from Open-Meteo. Returns false on no key /
+     * Try CWA for the local place. On success returns staged local_*
+     * display values (temp/feels/cond/code/rain/hi/lo), not
+     * local_source — the caller commits uniformly. Sunrise/
+     * sunset/wind stay from Open-Meteo. Returns null on no key /
      * 401 cooldown / not Taiwan / match failure / any error,
      * leaving the Open-Meteo cache untouched.
      * Blocking: call off the UI thread.
      */
-    public static boolean fetchLocal(Context ctx, double lat, double lon) {
+    public static Map<String, Object> fetchLocalData(
+            Context ctx, double lat, double lon) {
         String key = key(ctx);
         if (key.isEmpty() || coolingDown(ctx)
-                || !inTaiwanBox(lat, lon)) return false;
+                || !inTaiwanBox(lat, lon)) return null;
         try {
             Object[] resolved = resolveForCoords(ctx, key, lat, lon,
                     null, null, null, null);
-            if (resolved == null) return false;
+            if (resolved == null) return null;
             String county = (String) resolved[0];
             JSONObject loc = (JSONObject) resolved[1];
             LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Taipei"));
             Map<String, String> v = parseTownship(loc, now);
-            if (v == null) return false;
-            SharedPreferences.Editor e = Store.prefs(ctx).edit()
-                    .putString("local_temp", v.get("temp"))
-                    .putString("local_feels", v.get("feels"))
-                    .putString("local_cond", v.get("cond"))
-                    .putInt("local_code", Integer.parseInt(v.get("code")))
-                    .putString("local_rain", v.get("rain"))
-                    .putString("cwa_place", county
-                            + optStr(loc, "locationName", "LocationName"));
+            if (v == null) return null;
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("local_temp", v.get("temp"));
+            out.put("local_feels", v.get("feels"));
+            out.put("local_cond", v.get("cond"));
+            out.put("local_code", Integer.parseInt(v.get("code")));
+            out.put("local_rain", v.get("rain"));
+            out.put("cwa_place", county
+                    + optStr(loc, "locationName", "LocationName"));
             try {
-                e.putInt("local_rainprob", Integer.parseInt(v.get("rain")));
+                out.put("local_rainprob", Integer.parseInt(v.get("rain")));
             } catch (Exception ignored) {}
             if (v.containsKey("hi")) {
-                e.putString("local_hi", v.get("hi"))
-                 .putString("local_lo", v.get("lo"));
+                out.put("local_hi", v.get("hi"));
+                out.put("local_lo", v.get("lo"));
             }
-            e.apply();
             clearCooldown(ctx);
-            return true;
+            return out;
         } catch (Exception e) {
             // A rejected key must not be retried every fetch cycle:
             // cool down 24 h (ended by saving a key / Test success).
             if (e.getMessage() != null
                     && e.getMessage().contains("401"))
                 note401(ctx);
-            return false;
+            return null;
         }
+    }
+
+    /** Compatibility wrapper; widget fetch uses staged data. */
+    public static boolean fetchLocal(Context ctx, double lat, double lon) {
+        Map<String, Object> data = fetchLocalData(ctx, lat, lon);
+        if (data == null) return false;
+        Net.applyStaged(Store.prefs(ctx).edit(), data).apply();
+        return true;
     }
 
     /** Test a key from settings, through the exact widget resolve

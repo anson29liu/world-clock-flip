@@ -1,7 +1,7 @@
 {
-  "versionCode": 18,
-  "versionName": "1.17",
-  "apkUrl": "https://github.com/anson29liu/world-clock-flip/releases/download/v1.17/WorldClockFlip.apk",
-  "sha256": "f33c2af5d2079ecdda17c94a6f60af3b7b7d1fe9121c9d055aae6175bda25306",
-  "releaseNotes": "v1.17：CWA Test 與 widget 改走同一條鄉鎮解析路徑；Geocoder 失敗或回臺灣省時改用座標最近鄉鎮縣市，不再默默代入高雄；Test 結果附診斷行（座標/來源/判定縣市/候選/最近鄉鎮距離/dataset，可截圖回報，不含授權碼）；取不到定位或在國外會明說。Unify CWA Test/widget resolve path; diagnostic line in Test result; explicit no-location/abroad messages; tolerate CWA capital data tags."
+  "versionCode": 19,
+  "versionName": "1.18",
+  "apkUrl": "https://github.com/anson29liu/world-clock-flip/releases/download/v1.18/WorldClockFlip.apk",
+  "sha256": "a3c19d230ae0504d0a89abc5afbbe82ebf4ca1f487b7e4ff62646cd8e810f88d",
+  "releaseNotes": "v1.18：點上方溫度／天氣圖示／狀況文字立即更新天氣（本地 CWA/Open-Meteo＋兩張城市卡），繞過 6 小時排程；小標顯示 UPDATING／FAILED（保留舊資料），30 秒連點防抖。Tap the top temperature/weather to refresh now, bypassing the 6-hour schedule; UPDATING/FAILED pill, 30-second debounce."
 }

@@ -11,8 +11,10 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.provider.AlarmClock;
 import android.util.TypedValue;
@@ -23,12 +25,28 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class WidgetProvider extends AppWidgetProvider {
     public static final String ACTION_TICK = "tw.worldclockflip.app.TICK";
     public static final String ACTION_REFRESH = "tw.worldclockflip.app.REFRESH";
+    /** Tap on the top temperature/weather area: fetch weather now. */
+    public static final String ACTION_TAP_REFRESH =
+            "tw.worldclockflip.app.TAP_REFRESH";
+    /** Clears one widget's FAILED pill; carries widget id + attempt. */
+    public static final String ACTION_TAP_CLEAR =
+            "tw.worldclockflip.app.TAP_CLEAR";
+    static final String EXTRA_WIDGET_ID = "appWidgetId";
+    static final String EXTRA_ATTEMPT = "attemptId";
+    /** Repeated taps within this window do not refetch. */
+    static final long TAP_DEBOUNCE_MS = 30 * 1000L;
+    /** How long the FAILED pill stays up after a failed tap-refresh. */
+    static final long TAP_FAILED_SHOW_MS = 8 * 1000L;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DATE =
             DateTimeFormatter.ofPattern("EEE dd MMM", Locale.ENGLISH);
@@ -38,8 +56,81 @@ public class WidgetProvider extends AppWidgetProvider {
     static final long FETCH_INTERVAL_MS = 6 * 3600 * 1000L;
     /** A failed fetch retries after ~15 minutes instead of waiting 6 hours. */
     static final long FETCH_RETRY_MS = 15 * 60 * 1000L;
-    private static final AtomicBoolean FETCHING = new AtomicBoolean(false);
-    private static final AtomicBoolean FETCH_PENDING = new AtomicBoolean(false);
+    // Fetch state machine, all transitions under FETCH_LOCK. The
+    // in-flight flag is released only in the worker loop's finally /
+    // completion transition, on success and failure alike. A newer
+    // attempt supersedes the active one: the old attempt may finish
+    // its network calls but can no longer commit data or settle a
+    // pill, and the queued newer attempt runs right after it.
+    private static final Object FETCH_LOCK = new Object();
+    private static final Object TAP_LOCK = new Object();
+    private static boolean fetchInFlight = false;
+    private static FetchRequest fetchActive = null;
+    private static FetchRequest fetchPending = null;
+    // Seeded from wall time so attempt ids are not reused after a
+    // process restart (a stale clear alarm must never match a new tap).
+    private static final AtomicLong FETCH_SEQ =
+            new AtomicLong(System.currentTimeMillis());
+    private static final AtomicLong FETCH_CURRENT = new AtomicLong(0);
+
+    static class FetchRequest {
+        final long attempt;
+        final boolean manual;
+        final int widgetId;
+        /** [widgetId, attempt] pairs whose pill this run settles. */
+        final List<long[]> settlements = new ArrayList<>();
+        FetchRequest(long attempt, boolean manual, int widgetId) {
+            this.attempt = attempt;
+            this.manual = manual;
+            this.widgetId = widgetId;
+            if (manual && widgetId > 0)
+                settlements.add(new long[]{widgetId, attempt});
+        }
+    }
+
+    /** Pure debounce rule (harness-tested) on elapsedRealtime, so
+     *  wall-clock changes cannot extend or bypass the window. A
+     *  stored stamp ahead of now means the device rebooted (elapsed
+     *  reset) and the tap is allowed. */
+    static boolean tapAllowed(long nowElapsed, long lastTapElapsed) {
+        return lastTapElapsed <= 0 || nowElapsed < lastTapElapsed
+                || nowElapsed - lastTapElapsed >= TAP_DEBOUNCE_MS;
+    }
+
+    /** Pill label for the manual-refresh state; null = show source.
+     *  Render-time expiry: FAILED disappears after 8 s even if the
+     *  inexact clear alarm is delayed by Doze. */
+    static String tapPillText(String state, long stateAtElapsed,
+                              long nowElapsed) {
+        if ("updating".equals(state)) return "UPDATING";
+        if ("failed".equals(state) && nowElapsed >= stateAtElapsed
+                && nowElapsed - stateAtElapsed < TAP_FAILED_SHOW_MS)
+            return "FAILED";
+        return null;
+    }
+
+    /** A clear alarm may act only on its own attempt's FAILED state,
+     *  once the 8 s window has passed (or elapsed reset by reboot). */
+    static boolean tapClearDue(String state, long stateAttempt,
+                               long alarmAttempt, long stateAtElapsed,
+                               long nowElapsed) {
+        return "failed".equals(state) && stateAttempt == alarmAttempt
+                && (nowElapsed < stateAtElapsed
+                        || nowElapsed - stateAtElapsed >= TAP_FAILED_SHOW_MS);
+    }
+
+    /** Only the newest attempt may commit data / settle pills. */
+    static boolean attemptCurrent(long attempt, long current) {
+        return attempt > 0 && attempt == current;
+    }
+
+    /** Unique PendingIntent identity per widget (and attempt). */
+    static String widgetUri(String kind, int widgetId, long attempt) {
+        return "worldclockflip://" + kind + "/" + widgetId
+                + (attempt > 0 ? "/" + attempt : "");
+    }
+
+    static int tapRequestCode(int widgetId) { return 51 + widgetId; }
 
     /**
      * Three-layer sky system.
@@ -283,6 +374,7 @@ public class WidgetProvider extends AppWidgetProvider {
     public static void requestUpdate(Context ctx, boolean fetch) {
         Intent i = new Intent(ctx, WidgetProvider.class);
         i.setAction(fetch ? ACTION_REFRESH : ACTION_TICK);
+        i.setData(Uri.parse(widgetUri(fetch ? "refresh" : "tick", 0, 0)));
         ctx.sendBroadcast(i);
     }
 
@@ -310,13 +402,20 @@ public class WidgetProvider extends AppWidgetProvider {
     public void onDeleted(Context ctx, int[] ids) {
         SharedPreferences.Editor e = Store.prefs(ctx).edit();
         for (int id : ids) {
+            cancelStateClear(ctx, id);
             e.remove("last_tier_" + id)
              .remove("stage_" + id)
              .remove("last_widget_w_" + id)
-             .remove("last_widget_h_" + id);
+             .remove("last_widget_h_" + id)
+             .remove("tap_state_" + id)
+             .remove("tap_state_at_" + id)
+             .remove("tap_attempt_" + id)
+             .remove("tap_clear_attempt_" + id);
         }
-        // Legacy global hysteresis keys are no longer used.
-        e.remove("last_tier").remove("last_widget_w").remove("last_widget_h");
+        // Legacy global hysteresis / tap keys are no longer used.
+        e.remove("last_tier").remove("last_widget_w").remove("last_widget_h")
+         .remove("tap_state").remove("tap_state_at")
+         .remove("last_tap_refresh");
         e.apply();
         super.onDeleted(ctx, ids);
     }
@@ -340,6 +439,17 @@ public class WidgetProvider extends AppWidgetProvider {
         }
         super.onReceive(ctx, intent);
         if (a == null) return;
+        if (ACTION_TAP_REFRESH.equals(a)) {
+            handleTapRefresh(ctx,
+                    intent.getIntExtra(EXTRA_WIDGET_ID, -1));
+            return;
+        }
+        if (ACTION_TAP_CLEAR.equals(a)) {
+            handleTapClear(ctx,
+                    intent.getIntExtra(EXTRA_WIDGET_ID, -1),
+                    intent.getLongExtra(EXTRA_ATTEMPT, 0));
+            return;
+        }
         renderAll(ctx);
         scheduleTick(ctx);
         if (ACTION_REFRESH.equals(a) || fetchDue(ctx)
@@ -350,10 +460,122 @@ public class WidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /** Tap on temperature/weather: fetch local + city weather now,
+     *  bypassing the 6-hour rhythm. Global 30 s debounce on
+     *  elapsedRealtime (one fetch however many widgets are tapped);
+     *  pill state is per widget. UPDATING while fetching, then the
+     *  source again on success or FAILED for 8 s on failure, with
+     *  the complete old data preserved either way. */
+    private void handleTapRefresh(Context ctx, int widgetId) {
+        if (widgetId <= 0) { renderAll(ctx); return; }
+        long nowElapsed = SystemClock.elapsedRealtime();
+        long attempt;
+        synchronized (TAP_LOCK) {
+            SharedPreferences p = Store.prefs(ctx);
+            if (!tapAllowed(nowElapsed,
+                    p.getLong("last_tap_elapsed", 0))) {
+                renderAll(ctx);
+                return;
+            }
+            attempt = FETCH_SEQ.incrementAndGet();
+            // commit(): debounce + pill state must be durable before
+            // any concurrent tap / render reads them.
+            p.edit().putLong("last_tap_elapsed", nowElapsed)
+                    .putString("tap_state_" + widgetId, "updating")
+                    .putLong("tap_state_at_" + widgetId, nowElapsed)
+                    .putLong("tap_attempt_" + widgetId, attempt)
+                    .remove("tap_state").remove("tap_state_at")
+                    .remove("last_tap_refresh")
+                    .commit();
+        }
+        cancelStateClear(ctx, widgetId);
+        renderAll(ctx);
+        scheduleTick(ctx);
+        enqueueFetch(ctx, new FetchRequest(attempt, true, widgetId));
+    }
+
+    /** FAILED-pill clear alarm: acts only on its own attempt. */
+    private void handleTapClear(Context ctx, int widgetId, long attempt) {
+        if (widgetId <= 0 || attempt <= 0) return;
+        SharedPreferences p = Store.prefs(ctx);
+        String state = p.getString("tap_state_" + widgetId, "");
+        long stateAttempt = p.getLong("tap_attempt_" + widgetId, 0);
+        long stateAt = p.getLong("tap_state_at_" + widgetId, 0);
+        long nowElapsed = SystemClock.elapsedRealtime();
+        if ("failed".equals(state) && stateAttempt == attempt
+                && !tapClearDue(state, stateAttempt, attempt,
+                        stateAt, nowElapsed)) {
+            // Inexact alarm fired early: re-arm for the remainder.
+            scheduleStateClear(ctx, widgetId, attempt,
+                    TAP_FAILED_SHOW_MS - (nowElapsed - stateAt) + 500);
+            return;
+        }
+        if (tapClearDue(state, stateAttempt, attempt, stateAt, nowElapsed)) {
+            p.edit().putString("tap_state_" + widgetId, "")
+                    .remove("tap_clear_attempt_" + widgetId).apply();
+            renderAll(ctx);
+        }
+        // Attempt mismatch: a newer tap owns the pill; do nothing.
+    }
+
+    private PendingIntent clearPI(Context ctx, int widgetId, long attempt,
+                                  int flags) {
+        Intent i = new Intent(ctx, WidgetProvider.class)
+                .setAction(ACTION_TAP_CLEAR)
+                .setData(Uri.parse(widgetUri("tap-clear", widgetId, attempt)))
+                .putExtra(EXTRA_WIDGET_ID, widgetId)
+                .putExtra(EXTRA_ATTEMPT, attempt);
+        return PendingIntent.getBroadcast(ctx, 20051 + widgetId, i,
+                flags | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Cancel this widget's pending clear alarm, if any. */
+    private void cancelStateClear(Context ctx, int widgetId) {
+        try {
+            long attempt = Store.prefs(ctx)
+                    .getLong("tap_clear_attempt_" + widgetId, 0);
+            if (attempt <= 0) return;
+            PendingIntent pi = clearPI(ctx, widgetId, attempt,
+                    PendingIntent.FLAG_NO_CREATE);
+            if (pi != null) {
+                AlarmManager am = (AlarmManager)
+                        ctx.getSystemService(Context.ALARM_SERVICE);
+                am.cancel(pi);
+                pi.cancel();
+            }
+            Store.prefs(ctx).edit()
+                    .remove("tap_clear_attempt_" + widgetId).apply();
+        } catch (Exception ignored) {}
+    }
+
+    /** Re-render after a FAILED pill so it clears itself even though
+     *  the normal tick is only once a minute. Inexact alarm (no
+     *  exact-alarm permission); render-time expiry covers Doze delay,
+     *  and the attempt check covers a newer tap in between. Any
+     *  previous clear alarm for this widget is cancelled first. */
+    private void scheduleStateClear(Context ctx, int widgetId,
+                                    long attempt, long delayMs) {
+        try {
+            cancelStateClear(ctx, widgetId);
+            AlarmManager am = (AlarmManager)
+                    ctx.getSystemService(Context.ALARM_SERVICE);
+            PendingIntent pi = clearPI(ctx, widgetId, attempt,
+                    PendingIntent.FLAG_UPDATE_CURRENT);
+            Store.prefs(ctx).edit()
+                    .putLong("tap_clear_attempt_" + widgetId, attempt)
+                    .apply();
+            am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME,
+                    SystemClock.elapsedRealtime() + Math.max(0, delayMs),
+                    pi);
+        } catch (Exception ignored) {}
+    }
+
     private void scheduleTick(Context ctx) {
         try {
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-            Intent i = new Intent(ctx, WidgetProvider.class).setAction(ACTION_TICK);
+            Intent i = new Intent(ctx, WidgetProvider.class)
+                    .setAction(ACTION_TICK)
+                    .setData(Uri.parse(widgetUri("tick", 0, 0)));
             PendingIntent pi = PendingIntent.getBroadcast(ctx, 99, i,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             long next = (System.currentTimeMillis() / 60000L + 1) * 60000L + 500;
@@ -362,10 +584,31 @@ public class WidgetProvider extends AppWidgetProvider {
     }
 
     private void fetchAndRender(final Context ctx) {
-        if (!FETCHING.compareAndSet(false, true)) {
-            // e.g. city changed mid-fetch: run once more when it finishes
-            FETCH_PENDING.set(true);
-            return;
+        enqueueFetch(ctx, new FetchRequest(
+                FETCH_SEQ.incrementAndGet(), false, -1));
+    }
+
+    /**
+     * Receiver entry point: network never runs in onReceive. When a
+     * fetch starts here, goAsync() + a background thread carry it;
+     * when one is already in flight, this attempt is queued as the
+     * single pending run (superseding the active attempt's commit)
+     * and the active worker's goAsync keeps the process alive until
+     * the queued run finishes.
+     */
+    private void enqueueFetch(final Context ctx, FetchRequest req) {
+        synchronized (FETCH_LOCK) {
+            FETCH_CURRENT.set(req.attempt);
+            if (fetchInFlight) {
+                if (fetchPending != null)
+                    req.settlements.addAll(fetchPending.settlements);
+                if (fetchActive != null)
+                    req.settlements.addAll(fetchActive.settlements);
+                fetchPending = req;
+                return;
+            }
+            fetchInFlight = true;
+            fetchActive = req;
         }
         PendingResult tmp;
         try {
@@ -374,62 +617,173 @@ public class WidgetProvider extends AppWidgetProvider {
             tmp = null;
         }
         final PendingResult result = tmp;
-        new Thread(() -> {
-            try {
-                double[] local = Net.localCoords(ctx);
-                boolean real = Store.prefs(ctx).getBoolean("local_real", false);
-                String[] place = real ? Net.reverseName(ctx, local[0], local[1]) : null;
-                if (place != null) {
-                    Store.prefs(ctx).edit()
-                            .putString("local_place", place[0])
-                            .putString("local_country", place[1])
-                            .putString("local_country_code",
-                                    place.length > 2 ? place[2] : "")
-                            .putLong("local_country_at",
-                                    System.currentTimeMillis()).apply();
-                } else if (!real) {
-                    // No real location: don't let a fallback (Kaohsiung)
-                    // pin the widget to Taiwan mode while abroad.
-                    Store.prefs(ctx).edit()
-                            .remove("local_country_code").apply();
+        try {
+            new Thread(() -> runFetchLoop(ctx, result)).start();
+        } catch (Exception e) {
+            synchronized (FETCH_LOCK) {
+                fetchActive = null;
+                fetchPending = null;
+                fetchInFlight = false;
+            }
+            if (result != null) {
+                try { result.finish(); } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    private void runFetchLoop(Context ctx, PendingResult result) {
+        try {
+            while (true) {
+                FetchRequest req;
+                synchronized (FETCH_LOCK) { req = fetchActive; }
+                if (req == null) break;
+                boolean ok = performFetch(ctx, req);
+                FetchRequest next;
+                synchronized (FETCH_LOCK) {
+                    next = fetchPending;
+                    fetchPending = null;
+                    if (next != null) {
+                        fetchActive = next;
+                    } else {
+                        fetchActive = null;
+                        fetchInFlight = false;
+                    }
                 }
-                boolean ok = Net.fetchWeather(ctx, "local", local[0], local[1]);
-                // Taiwan + user CWA key: township forecast overrides
-                // the Open-Meteo local values; any failure keeps them.
-                boolean cwa = Cwa.fetchLocal(ctx, local[0], local[1]);
-                // local_source is written only here, uniformly:
-                // CWA on CWA success, else Open-Meteo only when
-                // its local fetch succeeded (both failed = keep
-                // the previous label with the stale values).
-                if (cwa) Store.prefs(ctx).edit()
-                        .putString("local_source", "CWA").apply();
-                else if (ok) Store.prefs(ctx).edit()
-                        .putString("local_source", "Open-Meteo").apply();
-                ok = ok || cwa;
-                Store.City c1 = Store.slot(ctx, 1);
-                Store.City c2 = Store.slot(ctx, 2);
-                ok &= Net.fetchWeather(ctx, "slot1", c1.lat, c1.lon);
-                ok &= Net.fetchWeather(ctx, "slot2", c2.lat, c2.lon);
-                ok &= Net.fetchWeather(ctx, "home",
-                        Store.KAOHSIUNG.lat, Store.KAOHSIUNG.lon);
-                long now = System.currentTimeMillis();
-                // Only a fully successful fetch earns the 6-hour rest;
-                // on failure, backdate so the tick retries in ~15 minutes.
-                Store.prefs(ctx).edit().putLong("last_fetch",
-                        ok ? now : now - FETCH_INTERVAL_MS + FETCH_RETRY_MS).apply();
-            } catch (Exception ignored) {
-                long now = System.currentTimeMillis();
-                Store.prefs(ctx).edit().putLong("last_fetch",
-                        now - FETCH_INTERVAL_MS + FETCH_RETRY_MS).apply();
-            } finally {
-                FETCHING.set(false);
+                if (next != null) {
+                    // Superseded run: its settlements ride along with
+                    // the newer attempt; pill stays UPDATING.
+                    renderAll(ctx);
+                    continue;
+                }
+                try { settleTapStates(ctx, req, ok); }
+                catch (Exception ignored) {}
                 renderAll(ctx);
-                if (FETCH_PENDING.getAndSet(false)) fetchAndRender(ctx);
-                if (result != null) {
-                    try { result.finish(); } catch (Exception ignored) {}
+                break;
+            }
+        } catch (Exception ignored) {
+            // Never leak the in-flight lock.
+            synchronized (FETCH_LOCK) {
+                fetchActive = null;
+                fetchPending = null;
+                fetchInFlight = false;
+            }
+            renderAll(ctx);
+        } finally {
+            if (result != null) {
+                try { result.finish(); } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    /** Settle manual pill(s) for a finished, non-superseded run.
+     *  A widget whose tap attempt has moved on is left alone. */
+    private void settleTapStates(Context ctx, FetchRequest req, boolean ok) {
+        if (req.settlements.isEmpty()) return;
+        SharedPreferences p = Store.prefs(ctx);
+        long nowElapsed = SystemClock.elapsedRealtime();
+        for (long[] st : req.settlements) {
+            int widgetId = (int) st[0];
+            long attempt = st[1];
+            if (p.getLong("tap_attempt_" + widgetId, 0) != attempt)
+                continue;
+            p.edit().putString("tap_state_" + widgetId,
+                            ok ? "" : "failed")
+                    .putLong("tap_state_at_" + widgetId, nowElapsed)
+                    .commit();
+            if (ok) cancelStateClear(ctx, widgetId);
+            else scheduleStateClear(ctx, widgetId, attempt,
+                    TAP_FAILED_SHOW_MS + 500);
+        }
+    }
+
+    /**
+     * One fetch attempt, staged: local (Open-Meteo and/or CWA) plus
+     * both city cards and home are fetched into memory first and
+     * committed in a single editor only when every required part
+     * succeeded and this attempt is still the newest. Any failure
+     * (or being superseded mid-flight) leaves the complete old
+     * weather data untouched; only the retry timestamp moves.
+     */
+    private boolean performFetch(Context ctx, FetchRequest req) {
+        try {
+            double[] local = Net.localCoords(ctx);
+            boolean real = Store.prefs(ctx).getBoolean("local_real", false);
+            String[] place = real ? Net.reverseName(ctx, local[0], local[1]) : null;
+            Map<String, Object> staged = new LinkedHashMap<>();
+            if (place != null) {
+                staged.put("local_place", place[0]);
+                staged.put("local_country", place[1]);
+                staged.put("local_country_code",
+                        place.length > 2 ? place[2] : "");
+                staged.put("local_country_at", System.currentTimeMillis());
+            }
+            Map<String, Object> localOm =
+                    Net.fetchWeatherData("local", local[0], local[1]);
+            if (!attemptCurrent(req.attempt, FETCH_CURRENT.get()))
+                return false;
+            // Taiwan + user CWA key: township forecast overrides the
+            // Open-Meteo local values; any failure keeps them.
+            Map<String, Object> cwa =
+                    Cwa.fetchLocalData(ctx, local[0], local[1]);
+            if (!attemptCurrent(req.attempt, FETCH_CURRENT.get()))
+                return false;
+            if (localOm != null) staged.putAll(localOm);
+            if (cwa != null) staged.putAll(cwa);
+            Store.City c1 = Store.slot(ctx, 1);
+            Store.City c2 = Store.slot(ctx, 2);
+            Map<String, Object> s1 =
+                    Net.fetchWeatherData("slot1", c1.lat, c1.lon);
+            if (!attemptCurrent(req.attempt, FETCH_CURRENT.get()))
+                return false;
+            Map<String, Object> s2 =
+                    Net.fetchWeatherData("slot2", c2.lat, c2.lon);
+            if (!attemptCurrent(req.attempt, FETCH_CURRENT.get()))
+                return false;
+            Map<String, Object> home = Net.fetchWeatherData("home",
+                    Store.KAOHSIUNG.lat, Store.KAOHSIUNG.lon);
+            boolean ok = (localOm != null || cwa != null)
+                    && s1 != null && s2 != null && home != null;
+            long now = System.currentTimeMillis();
+            synchronized (FETCH_LOCK) {
+                // Late finish of a superseded attempt commits nothing.
+                if (!attemptCurrent(req.attempt, FETCH_CURRENT.get()))
+                    return false;
+                SharedPreferences.Editor e = Store.prefs(ctx).edit();
+                if (ok) {
+                    staged.putAll(s1);
+                    staged.putAll(s2);
+                    staged.putAll(home);
+                    // local_source written only here, uniformly.
+                    staged.put("local_source",
+                            cwa != null ? "CWA" : "Open-Meteo");
+                    Net.applyStaged(e, staged);
+                    if (!real) {
+                        // No real location: don't let a fallback
+                        // (Kaohsiung) pin Taiwan mode while abroad.
+                        e.remove("local_country_code");
+                    }
+                    e.putLong("last_fetch", now)
+                     .putLong("weather_updated_at", now);
+                } else {
+                    // Complete old data stays; retry in ~15 minutes
+                    // instead of waiting the full 6 hours.
+                    e.putLong("last_fetch",
+                            now - FETCH_INTERVAL_MS + FETCH_RETRY_MS);
+                }
+                e.commit();
+            }
+            return ok;
+        } catch (Exception ignored) {
+            synchronized (FETCH_LOCK) {
+                if (attemptCurrent(req.attempt, FETCH_CURRENT.get())) {
+                    long now = System.currentTimeMillis();
+                    Store.prefs(ctx).edit().putLong("last_fetch",
+                            now - FETCH_INTERVAL_MS + FETCH_RETRY_MS)
+                            .commit();
                 }
             }
-        }).start();
+            return false;
+        }
     }
 
     private void renderAll(Context ctx) {
@@ -446,9 +800,12 @@ public class WidgetProvider extends AppWidgetProvider {
                         fb.setTextViewText(R.id.fallback_text,
                                 "Tap to open");
                         Intent open = new Intent(ctx, MainActivity.class);
+                        open.setData(Uri.parse(
+                                widgetUri("fallback", id, 0)));
+                        open.putExtra(EXTRA_WIDGET_ID, id);
                         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         fb.setOnClickPendingIntent(R.id.fallback_text,
-                                PendingIntent.getActivity(ctx, 60, open,
+                                PendingIntent.getActivity(ctx, 40051 + id, open,
                                         PendingIntent.FLAG_UPDATE_CURRENT
                                                 | PendingIntent.FLAG_IMMUTABLE));
                         mgr.updateAppWidget(id, fb);
@@ -458,11 +815,13 @@ public class WidgetProvider extends AppWidgetProvider {
         } catch (Exception ignored) {}
     }
 
-    private PendingIntent pickerPI(Context ctx, int slot) {
+    private PendingIntent pickerPI(Context ctx, int widgetId, int slot) {
         Intent i = new Intent(ctx, PickerActivity.class);
+        i.setData(Uri.parse(widgetUri("picker-" + slot, widgetId, 0)));
         i.putExtra("slot", slot);
+        i.putExtra(EXTRA_WIDGET_ID, widgetId);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return PendingIntent.getActivity(ctx, slot, i,
+        return PendingIntent.getActivity(ctx, 30000 + widgetId * 10 + slot, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -607,12 +966,36 @@ public class WidgetProvider extends AppWidgetProvider {
         rv.setTextViewText(R.id.chip_rain, "RAIN " + p.getString("local_rain", "--") + "%");
         rv.setTextViewText(R.id.chip_sunset, "SUNSET " + p.getString("local_sunset", "--:--"));
 
-        // Tap flip clock -> Google Clock alarms tab
+        // Tap flip clock -> Google Clock alarms tab. Request code
+        // is unique per widget so instances can never share (or
+        // overwrite) each other's PendingIntent. No data Uri here:
+        // SHOW_ALARMS handlers declare no data scheme and adding
+        // one could make the intent unresolvable.
         Intent alarm = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
+        alarm.putExtra(EXTRA_WIDGET_ID, widgetId);
         alarm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        PendingIntent alarmPI = PendingIntent.getActivity(ctx, 50, alarm,
+        PendingIntent alarmPI = PendingIntent.getActivity(
+                ctx, 10051 + widgetId, alarm,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         rv.setOnClickPendingIntent(R.id.flip_area, alarmPI);
+
+        // Tap temperature / weather icon / condition / source pill ->
+        // refresh weather now. These views sit left of the flip clock
+        // and above the cards, so they never overlap the alarm or
+        // city-picker targets.
+        Intent tap = new Intent(ctx, WidgetProvider.class);
+        tap.setAction(ACTION_TAP_REFRESH);
+        tap.setData(Uri.parse(widgetUri("tap-refresh", widgetId, 0)));
+        tap.putExtra(EXTRA_WIDGET_ID, widgetId);
+        PendingIntent tapPI = PendingIntent.getBroadcast(
+                ctx, tapRequestCode(widgetId), tap,
+                PendingIntent.FLAG_UPDATE_CURRENT
+                        | PendingIntent.FLAG_IMMUTABLE);
+        rv.setOnClickPendingIntent(R.id.local_temp, tapPI);
+        rv.setOnClickPendingIntent(R.id.local_capsule, tapPI);
+        rv.setOnClickPendingIntent(R.id.local_wicon, tapPI);
+        rv.setOnClickPendingIntent(R.id.local_cond, tapPI);
+        rv.setOnClickPendingIntent(R.id.local_source, tapPI);
 
         int cards = abroad ? 3 : 2;
         // Responsive tiers from the launcher's real size. Portrait width
@@ -654,19 +1037,19 @@ public class WidgetProvider extends AppWidgetProvider {
                 .remove("last_tier").remove("last_widget_w")
                 .remove("last_widget_h").apply();
         applyResponsive(ctx, rv, tier, m, cards, widgetH, fontScale,
-                placeText, p);
+                placeText, p, widgetId);
         int cardW = Math.round(m.cardW);
         if (abroad) {
             fillCard(ctx, rv, 1, Store.KAOHSIUNG, "home", true, true, m, fontScale);
             fillCard(ctx, rv, 2, Store.slot(ctx, 1), "slot1", false, true, m, fontScale);
             fillCard(ctx, rv, 3, Store.slot(ctx, 2), "slot2", false, true, m, fontScale);
-            rv.setOnClickPendingIntent(R.id.card2, pickerPI(ctx, 1));
-            rv.setOnClickPendingIntent(R.id.card3, pickerPI(ctx, 2));
+            rv.setOnClickPendingIntent(R.id.card2, pickerPI(ctx, widgetId, 1));
+            rv.setOnClickPendingIntent(R.id.card3, pickerPI(ctx, widgetId, 2));
         } else {
             fillCard(ctx, rv, 1, Store.slot(ctx, 1), "slot1", false, false, m, fontScale);
             fillCard(ctx, rv, 2, Store.slot(ctx, 2), "slot2", false, false, m, fontScale);
-            rv.setOnClickPendingIntent(R.id.card1, pickerPI(ctx, 1));
-            rv.setOnClickPendingIntent(R.id.card2, pickerPI(ctx, 2));
+            rv.setOnClickPendingIntent(R.id.card1, pickerPI(ctx, widgetId, 1));
+            rv.setOnClickPendingIntent(R.id.card2, pickerPI(ctx, widgetId, 2));
         }
         return rv;
     }
@@ -706,7 +1089,7 @@ public class WidgetProvider extends AppWidgetProvider {
     private void applyResponsive(Context ctx, RemoteViews rv, int tier,
                                  Metrics m, int cards, int widgetH,
                                  float fontScale, String placeText,
-                                 SharedPreferences p) {
+                                 SharedPreferences p, int widgetId) {
         float scale = m.scale;
         // Short widget: chips row goes away before anything gets clipped.
         rv.setViewVisibility(R.id.chips_row,
@@ -722,12 +1105,21 @@ public class WidgetProvider extends AppWidgetProvider {
         rv.setTextViewTextSize(R.id.local_lo, TypedValue.COMPLEX_UNIT_SP, capSp);
         rv.setTextViewTextSize(R.id.local_hi, TypedValue.COMPLEX_UNIT_SP, capSp);
         String source = p.getString("local_source", "Open-Meteo");
-        boolean showSource = m.leftAvail >= 120f;
+        // Manual tap-refresh state overrides the source pill:
+        // UPDATING while fetching, FAILED briefly after a failure
+        // (old values stay), then back to CWA / Open-Meteo.
+        String tapPill = tapPillText(
+                p.getString("tap_state_" + widgetId, ""),
+                p.getLong("tap_state_at_" + widgetId, 0),
+                SystemClock.elapsedRealtime());
+        String pillText = tapPill != null ? tapPill : source;
+        boolean showSource = m.leftAvail >= 120f || tapPill != null;
         rv.setViewVisibility(R.id.local_source,
                 showSource ? View.VISIBLE : View.GONE);
-        rv.setTextViewText(R.id.local_source, source);
+        rv.setTextViewText(R.id.local_source, pillText);
         float condAvail = m.leftAvail - (showSource
-                ? ("CWA".equals(source) ? 40f : 62f) : 0f);
+                ? ("CWA".equals(pillText) ? 40f
+                        : "FAILED".equals(pillText) ? 52f : 66f) : 0f);
         String condText = localCondText(p, condAvail, scale, fontScale);
         rv.setTextViewText(R.id.local_cond, condText);
         rv.setTextViewTextSize(R.id.local_cond, TypedValue.COMPLEX_UNIT_SP,
