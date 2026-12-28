@@ -359,6 +359,12 @@ prompt.
 5. Open the app on a phone and verify it picks up the new-version
    prompt.
 
+## v1.17 (2026-12-28)
+
+- CWA settings Test and the widget now share one township-resolve path. If the Geocoder fails or returns an unusable county (e.g. Taiwan Province), the nearest known township's county dataset is used instead of silently substituting Kaohsiung.
+- Test result ends with a screenshot-safe diagnostic line: coordinates (2 decimals), coordinate source/age, judged county, Geocoder candidates, nearest township + distance, dataset id. No key is ever shown. No location yet, or being abroad, is stated plainly (key validity still checked).
+- Tolerates CWA capital data tags (Locations/LocationName/ElementValue named fields) alongside the current lowercase form.
+
 ## v1.16 (2026-12-28)
 
 - Fix CWA township matching failures (e.g. Zhubei, where the device Geocoder may return an English locality or the neighbouring county): name-match failure now falls back to the nearest known township point within 8 km (same-county points preferred; a neighbouring county is adopted only when clearly nearer), fetching that county's dataset when needed; beyond the threshold it falls back to Open-Meteo rather than risk a wrong township. Test shows the matched county + township.

@@ -1,7 +1,7 @@
 {
-  "versionCode": 17,
-  "versionName": "1.16",
-  "apkUrl": "https://github.com/anson29liu/world-clock-flip/releases/download/v1.16/WorldClockFlip.apk",
-  "sha256": "aa179c40e9a3c87a90b81e3186a9fad1bfb3d28ebf41e9b3029f3ec8832d43bd",
-  "releaseNotes": "v1.16：修復竹北等地 CWA 鄉鎮匹配失敗（Geocoder 英文地名/鄰近縣市誤判）— 名稱匹配失敗改座標最近鄉鎮（8km 門檻內，同縣市優先、跨縣市須明顯較近），Test 顯示匹配縣市鄉鎮。Fix CWA township matching (e.g. Zhubei) via nearest-township fallback within 8 km. 新 App icon：翻頁鐘＋手繪太陽。New app icon."
+  "versionCode": 18,
+  "versionName": "1.17",
+  "apkUrl": "https://github.com/anson29liu/world-clock-flip/releases/download/v1.17/WorldClockFlip.apk",
+  "sha256": "f33c2af5d2079ecdda17c94a6f60af3b7b7d1fe9121c9d055aae6175bda25306",
+  "releaseNotes": "v1.17：CWA Test 與 widget 改走同一條鄉鎮解析路徑；Geocoder 失敗或回臺灣省時改用座標最近鄉鎮縣市，不再默默代入高雄；Test 結果附診斷行（座標/來源/判定縣市/候選/最近鄉鎮距離/dataset，可截圖回報，不含授權碼）；取不到定位或在國外會明說。Unify CWA Test/widget resolve path; diagnostic line in Test result; explicit no-location/abroad messages; tolerate CWA capital data tags."
 }

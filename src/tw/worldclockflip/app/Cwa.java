@@ -269,7 +269,7 @@ public class Cwa {
         // thread (WidgetProvider fetch thread / settings Test).
         conn.setConnectTimeout(10000);
         conn.setReadTimeout(15000);
-        conn.setRequestProperty("User-Agent", "WorldClockFlip/1.16");
+        conn.setRequestProperty("User-Agent", "WorldClockFlip/1.17");
         conn.setRequestProperty("accept", "application/json");
         // Header auth (verified live); key stays out of the URL.
         conn.setRequestProperty("Authorization", sanitizeKey(key));
@@ -301,6 +301,39 @@ public class Cwa {
         return new Object[]{"Cloudy", 3};
     }
 
+    /** Case-tolerant field access: CWA adjusted data tags in
+     *  2024-12; accept both records.locations/locationName and
+     *  the documented Locations/LocationName capital forms so a
+     *  tag-case change can never silently break matching. */
+    static JSONArray optArr(JSONObject o, String lower, String upper) {
+        JSONArray a = o == null ? null : o.optJSONArray(lower);
+        return a != null ? a : (o == null ? null : o.optJSONArray(upper));
+    }
+
+    static String optStr(JSONObject o, String lower, String upper) {
+        if (o == null) return "";
+        String v = o.optString(lower, "");
+        return v.isEmpty() ? o.optString(upper, "") : v;
+    }
+
+    /** elementValue[0] payload: "value" in the current API, or a
+     *  named field (Temperature / Weather / ...) in the adjusted
+     *  tags. Skips the measures/unit field. */
+    static String elementValue(JSONObject ev) {
+        if (ev == null) return null;
+        String v = ev.optString("value", null);
+        if (v != null && !v.isEmpty()) return v;
+        java.util.Iterator<String> it = ev.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            if (k.equalsIgnoreCase("measures")
+                    || k.equalsIgnoreCase("unit")) continue;
+            v = ev.optString(k, null);
+            if (v != null && !v.isEmpty()) return v;
+        }
+        return null;
+    }
+
     private static final DateTimeFormatter TS =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -311,16 +344,15 @@ public class Cwa {
         for (int i = 0; i < times.length(); i++) {
             JSONObject t = times.optJSONObject(i);
             if (t == null) continue;
-            JSONArray vals = t.optJSONArray("elementValue");
+            JSONArray vals = optArr(t, "elementValue", "ElementValue");
             if (vals == null || vals.length() == 0) continue;
-            String v = vals.optJSONObject(0) == null ? null
-                    : vals.optJSONObject(0).optString("value", null);
+            String v = elementValue(vals.optJSONObject(0));
             if (v == null || v.isEmpty() || "-".equals(v)) continue;
             try {
                 LocalDateTime start = LocalDateTime.parse(
-                        t.optString("startTime"), TS);
+                        optStr(t, "startTime", "StartTime"), TS);
                 LocalDateTime end = LocalDateTime.parse(
-                        t.optString("endTime"), TS);
+                        optStr(t, "endTime", "EndTime"), TS);
                 if (!now.isBefore(start) && now.isBefore(end)) return v;
                 if (next == null && start.isAfter(now)) next = v;
             } catch (Exception ignored) {
@@ -336,12 +368,14 @@ public class Cwa {
     static Map<String, String> parseTownship(JSONObject loc,
                                              LocalDateTime now) {
         try {
-            JSONArray elements = loc.getJSONArray("weatherElement");
+            JSONArray elements = optArr(loc, "weatherElement",
+                    "WeatherElement");
+            if (elements == null) return null;
             Map<String, JSONArray> byName = new HashMap<>();
             for (int i = 0; i < elements.length(); i++) {
                 JSONObject e = elements.getJSONObject(i);
-                byName.put(e.optString("elementName"),
-                        e.optJSONArray("time"));
+                byName.put(optStr(e, "elementName", "ElementName"),
+                        optArr(e, "time", "Time"));
             }
             String temp = valueAt(byName.get("溫度"), now);
             if (temp == null) return null;
@@ -365,13 +399,14 @@ public class Cwa {
             for (int i = 0; i < tTimes.length(); i++) {
                 JSONObject t = tTimes.optJSONObject(i);
                 if (t == null) continue;
-                String start = t.optString("startTime", "");
+                String start = optStr(t, "startTime", "StartTime");
                 if (!start.startsWith(now.toLocalDate().toString())) continue;
-                JSONArray vals = t.optJSONArray("elementValue");
+                JSONArray vals = optArr(t, "elementValue",
+                        "ElementValue");
                 if (vals == null || vals.length() == 0) continue;
                 try {
                     double v = Double.parseDouble(
-                            vals.getJSONObject(0).optString("value"));
+                            elementValue(vals.getJSONObject(0)));
                     hi = Math.max(hi, v);
                     lo = Math.min(lo, v);
                 } catch (Exception ignored) {}
@@ -484,19 +519,23 @@ public class Cwa {
     static JSONObject findTownship(JSONObject root,
                                    String... candidates) {
         try {
-            JSONArray locations = root.getJSONObject("records")
-                    .getJSONArray("locations");
-            if (locations.length() == 0) return null;
-            String county = locations.getJSONObject(0)
-                    .optString("locationsName", "");
-            JSONArray locs = locations.getJSONObject(0)
-                    .getJSONArray("location");
+            JSONObject records = root.optJSONObject("records");
+            JSONArray locations = optArr(records, "locations",
+                    "Locations");
+            if (locations == null || locations.length() == 0)
+                return null;
+            String county = optStr(locations.getJSONObject(0),
+                    "locationsName", "LocationsName");
+            JSONArray locs = optArr(locations.getJSONObject(0),
+                    "location", "Location");
+            if (locs == null) return null;
             for (String cand : candidates) {
                 if (norm(cand).isEmpty()) continue;
                 String enName = englishTownship(cand);
                 for (int i = 0; i < locs.length(); i++) {
                     JSONObject l = locs.getJSONObject(i);
-                    String name = l.optString("locationName");
+                    String name = optStr(l, "locationName",
+                            "LocationName");
                     if (townshipMatches(cand, name)
                             || (enName != null
                             && townshipMatches(enName, name))
@@ -668,17 +707,47 @@ public class Cwa {
         return nearestPlace(lat, lon, null);
     }
 
+    /** One-line diagnostic for the settings Test result, safe to
+     *  screenshot: coordinates rounded to 2 decimals, coordinate
+     *  source, judged county, Geocoder candidates, nearest known
+     *  township + distance, dataset id. Never contains the key. */
+    static String diagLine(double lat, double lon, String src,
+            String county, String[] cands, Object[] near,
+            String dataset) {
+        StringBuilder d = new StringBuilder("\nDiag: ");
+        d.append(String.format(Locale.US, "%.2f,%.2f", lat, lon));
+        if (src != null) d.append(" (").append(src).append(")");
+        d.append(" county=").append(county == null ? "?" : county);
+        d.append(" cands=[");
+        if (cands != null) {
+            for (int i = 0; i < cands.length; i++) {
+                if (i > 0) d.append("/");
+                d.append(cands[i]);
+            }
+        }
+        d.append("] nearest=");
+        if (near == null) d.append("none");
+        else d.append(near[0]).append(near[1]).append(" ")
+                .append(String.format(Locale.US, "%.1fkm",
+                        (Double) near[2]));
+        d.append(" dataset=").append(dataset == null ? "?" : dataset);
+        return d.toString();
+    }
+
     /** Resolve a township location: name match first; on failure,
      *  nearest-centroid fallback (fetching that county's dataset
      *  when it differs, e.g. Geocoder said Hsinchu City but the
      *  coordinates are in Zhubei, Hsinchu County). Returns
-     *  {county, JSONObject location} or null. */
+     *  {county, JSONObject location} or null. diag (nullable)
+     *  collects the nearest place for the Test diagnostic. */
     private static Object[] resolveTownship(String key, String county,
-            JSONObject root, String[] cands, double lat, double lon)
+            JSONObject root, String[] cands, double lat, double lon,
+            Object[][] diagNear)
             throws Exception {
         JSONObject loc = findTownship(root, cands);
         if (loc != null) return new Object[]{county, loc};
         Object[] near = nearestPlace(lat, lon, county);
+        if (diagNear != null) diagNear[0] = near;
         if (near == null) return null;
         String nearCounty = (String) near[0];
         String nearTown = (String) near[1];
@@ -696,12 +765,63 @@ public class Cwa {
     }
 
     /**
+     * THE shared resolve path for widget fetch and settings Test
+     * (v1.17: they must never diverge again). Reverse-geocodes,
+     * picks the county dataset, resolves the township. When the
+     * Geocoder fails or returns an unusable county (e.g.
+     * 臺灣省 / Taiwan Province), falls back to the nearest known
+     * township's county dataset instead of giving up or silently
+     * substituting Kaohsiung. Returns {county, location, dataset}
+     * or null; diag fields are filled for the Test message.
+     * Throws on network/HTTP errors (401 included).
+     */
+    private static Object[] resolveForCoords(Context ctx, String key,
+            double lat, double lon, String[] diagCounty,
+            String[][] diagCands, Object[][] diagNear,
+            String[] diagDataset) throws Exception {
+        String[] zh = Net.reverseZh(ctx, lat, lon);
+        String county = zh == null ? null : zh[0];
+        String[] cands = zh == null ? new String[0]
+                : java.util.Arrays.copyOfRange(zh, 1, zh.length);
+        if (diagCounty != null) diagCounty[0] = county;
+        if (diagCands != null) diagCands[0] = cands;
+        String ds = datasetForCounty(county);
+        if (ds == null) {
+            // Geocoder unusable: nearest township decides county.
+            Object[] near = nearestPlace(lat, lon, null);
+            if (diagNear != null) diagNear[0] = near;
+            if (near == null) return null;
+            county = (String) near[0];
+            ds = datasetForCounty(county);
+            if (ds == null) return null;
+            if (diagCounty != null)
+                diagCounty[0] = (diagCounty[0] == null ? "geocoder-fail"
+                        : diagCounty[0]) + "->" + county;
+            JSONObject root = new JSONObject(get(ds, key));
+            if (diagDataset != null) diagDataset[0] = ds;
+            if (!"true".equals(root.optString("success"))) return null;
+            JSONObject loc = findTownship(root, cands);
+            if (loc == null)
+                loc = findTownship(root, (String) near[1]);
+            return loc == null ? null
+                    : new Object[]{county, loc, ds};
+        }
+        JSONObject root = new JSONObject(get(ds, key));
+        if (diagDataset != null) diagDataset[0] = ds;
+        if (!"true".equals(root.optString("success"))) return null;
+        Object[] resolved = resolveTownship(key, county, root,
+                cands, lat, lon, diagNear);
+        if (resolved == null) return null;
+        return new Object[]{resolved[0], resolved[1], ds};
+    }
+
+    /**
      * Try CWA for the local place. On success overrides the local_*
      * display cache (temp/feels/cond/code/rain/hi/lo) but NOT
      * local_source — the caller writes that uniformly. Sunrise/
      * sunset/wind stay from Open-Meteo. Returns false on no key /
-     * 401 cooldown / not Taiwan / county or township match failure
-     * / any error, leaving the Open-Meteo cache untouched.
+     * 401 cooldown / not Taiwan / match failure / any error,
+     * leaving the Open-Meteo cache untouched.
      * Blocking: call off the UI thread.
      */
     public static boolean fetchLocal(Context ctx, double lat, double lon) {
@@ -709,19 +829,10 @@ public class Cwa {
         if (key.isEmpty() || coolingDown(ctx)
                 || !inTaiwanBox(lat, lon)) return false;
         try {
-            String[] zh = Net.reverseZh(ctx, lat, lon);
-            if (zh == null) return false;
-            String county = zh[0];
-            String ds = datasetForCounty(county);
-            if (ds == null) return false;
-            JSONObject root = new JSONObject(get(ds, key));
-            if (!"true".equals(root.optString("success"))) return false;
-            String[] cands = new String[zh.length - 1];
-            System.arraycopy(zh, 1, cands, 0, cands.length);
-            Object[] resolved = resolveTownship(key, county, root,
-                    cands, lat, lon);
+            Object[] resolved = resolveForCoords(ctx, key, lat, lon,
+                    null, null, null, null);
             if (resolved == null) return false;
-            county = (String) resolved[0];
+            String county = (String) resolved[0];
             JSONObject loc = (JSONObject) resolved[1];
             LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Taipei"));
             Map<String, String> v = parseTownship(loc, now);
@@ -733,7 +844,7 @@ public class Cwa {
                     .putInt("local_code", Integer.parseInt(v.get("code")))
                     .putString("local_rain", v.get("rain"))
                     .putString("cwa_place", county
-                            + loc.optString("locationName", ""));
+                            + optStr(loc, "locationName", "LocationName"));
             try {
                 e.putInt("local_rainprob", Integer.parseInt(v.get("rain")));
             } catch (Exception ignored) {}
@@ -754,49 +865,79 @@ public class Cwa {
         }
     }
 
-    /** Test a key from settings. Bypasses the 401 cooldown; a
-     *  success clears it, a 401 on the saved key restarts it.
-     *  Returns a user-facing message; never includes the key.
-     *  Blocking: call off the UI thread. */
+    /** Test a key from settings, through the exact widget resolve
+     *  path. Bypasses the 401 cooldown; a success clears it, a
+     *  401 on the saved key restarts it. The result always ends
+     *  with a screenshot-safe diagnostic line (no key). When no
+     *  location was ever obtained, or the coordinates are
+     *  outside Taiwan, that is said plainly and only key
+     *  validity is checked. Blocking: call off the UI thread. */
     public static String testKey(Context ctx, String key) {
         String clean = sanitizeKey(key);
         if (clean.isEmpty())
             return "Enter your CWA authorization key first.";
+        Object[] info = Net.localCoordsWithSource(ctx);
+        double lat = (Double) info[0], lon = (Double) info[1];
+        String kind = (String) info[2];
+        long ageMin = (Long) info[3];
+        String src = kind + (ageMin >= 0 ? " " + ageMin + "m" : "");
+        String[] diagCounty = new String[1];
+        String[][] diagCands = new String[1][];
+        Object[][] diagNear = new Object[1][];
+        String[] diagDataset = new String[1];
         try {
-            double[] c = Net.localCoords(ctx);
-            String[] zh = inTaiwanBox(c[0], c[1])
-                    ? Net.reverseZh(ctx, c[0], c[1]) : null;
-            String county = zh == null ? "高雄市" : zh[0];
-            String ds = datasetForCounty(county);
-            if (ds == null) { county = "高雄市"; ds = "F-D0047-065"; }
-            JSONObject root = new JSONObject(get(ds, clean));
-            if (!"true".equals(root.optString("success")))
-                return "CWA rejected the key. Check it and try again.";
-            clearCooldown(ctx);
-            String[] cands = zh == null ? new String[0]
-                    : java.util.Arrays.copyOfRange(zh, 1, zh.length);
-            Object[] resolved = resolveTownship(clean, county, root,
-                    cands, c[0], c[1]);
+            if ("fallback".equals(kind) || !inTaiwanBox(lat, lon)) {
+                // No usable Taiwan location: validate the key
+                // only, never pretend a township matched.
+                JSONObject root = new JSONObject(get("F-D0047-065",
+                        clean));
+                diagDataset[0] = "F-D0047-065";
+                if (!"true".equals(root.optString("success")))
+                    return "CWA rejected the key. Check it and try again."
+                            + diagLine(lat, lon, src, null, null,
+                                    null, diagDataset[0]);
+                clearCooldown(ctx);
+                String why = "fallback".equals(kind)
+                        ? "no location yet (allow location, then "
+                          + "open Maps once) — key itself works; "
+                          + "widget uses Open-Meteo until located"
+                        : "outside Taiwan — key itself works; "
+                          + "abroad stays Open-Meteo";
+                return "OK — " + why + diagLine(lat, lon, src, null,
+                        null, nearestPlace(lat, lon, null),
+                        diagDataset[0]);
+            }
+            Object[] resolved = resolveForCoords(ctx, clean, lat, lon,
+                    diagCounty, diagCands, diagNear, diagDataset);
+            String diag = diagLine(lat, lon, src, diagCounty[0],
+                    diagCands[0], diagNear[0], diagDataset[0]);
             if (resolved == null)
                 return "OK — key works (township not matched here; "
-                        + "widget will fall back to Open-Meteo).";
-            county = (String) resolved[0];
+                        + "widget will fall back to Open-Meteo)."
+                        + diag;
+            clearCooldown(ctx);
+            String county = (String) resolved[0];
             JSONObject loc = (JSONObject) resolved[1];
             LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Taipei"));
             Map<String, String> v = parseTownship(loc, now);
-            if (v == null) return "Key works, but no forecast parsed.";
-            return "OK — " + county + loc.optString("locationName", "")
+            if (v == null)
+                return "Key works, township matched, but no forecast "
+                        + "parsed." + diag;
+            return "OK — " + county
+                    + optStr(loc, "locationName", "LocationName")
                     + ": " + v.get("cond") + " " + v.get("temp")
-                    + "°, rain " + v.get("rain") + "%";
+                    + "°, rain " + v.get("rain") + "%" + diag;
         } catch (Exception e) {
             String m = e.getMessage();
+            String diag = diagLine(lat, lon, src, diagCounty[0],
+                    diagCands[0], diagNear[0], diagDataset[0]);
             if (m != null && m.contains("401")) {
                 if (clean.equals(key(ctx))) note401(ctx);
                 return "401 — key not accepted. Re-copy the full key "
-                        + "from opendata.cwa.gov.tw.";
+                        + "from opendata.cwa.gov.tw." + diag;
             }
             return "Test failed (" + (m == null ? "network" : m)
-                    + "). Check connection and try again.";
+                    + "). Check connection and try again." + diag;
         }
     }
 }

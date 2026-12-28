@@ -204,6 +204,17 @@ public class Net {
     }
 
     public static double[] localCoords(Context ctx) {
+        Object[] r = localCoordsWithSource(ctx);
+        return new double[]{(Double) r[0], (Double) r[1]};
+    }
+
+    /** Local coordinates plus provenance for diagnostics:
+     *  {lat, lon, kind, ageMinutes}. kind is "last-known"
+     *  (a provider's last fix, possibly stale), "cached"
+     *  (coords saved by an earlier fix; no provider fix now),
+     *  or "fallback" (never located: Kaohsiung default).
+     *  ageMinutes is the fix age for last-known, else -1. */
+    public static Object[] localCoordsWithSource(Context ctx) {
         SharedPreferences p = Store.prefs(ctx);
         if (ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED) {
@@ -221,15 +232,20 @@ public class Net {
                     p.edit().putString("local_lat", String.valueOf(best.getLatitude()))
                             .putString("local_lon", String.valueOf(best.getLongitude()))
                             .putBoolean("local_real", true).apply();
-                    return new double[]{best.getLatitude(), best.getLongitude()};
+                    long ageMin = Math.max(0,
+                            (System.currentTimeMillis() - best.getTime()) / 60000L);
+                    return new Object[]{best.getLatitude(),
+                            best.getLongitude(), "last-known", ageMin};
                 }
             } catch (Exception ignored) {}
         }
         p.edit().putBoolean("local_real", false).apply();
         String la = p.getString("local_lat", null);
-        if (la != null) return new double[]{Double.parseDouble(la),
-                Double.parseDouble(p.getString("local_lon", "120.3014"))};
-        return new double[]{Store.KAOHSIUNG.lat, Store.KAOHSIUNG.lon};
+        if (la != null) return new Object[]{Double.parseDouble(la),
+                Double.parseDouble(p.getString("local_lon", "120.3014")),
+                "cached", -1L};
+        return new Object[]{Store.KAOHSIUNG.lat, Store.KAOHSIUNG.lon,
+                "fallback", -1L};
     }
 
     public static String encode(String s) throws Exception {

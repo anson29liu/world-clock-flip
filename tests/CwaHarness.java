@@ -131,6 +131,39 @@ public class CwaHarness {
         Method hav = Cwa.class.getDeclaredMethod("haversineKm", double.class,double.class,double.class,double.class); hav.setAccessible(true);
         double dKm = (Double) hav.invoke(null, 24.8158,121.0282,24.838,121.012);
         check("haversine zhubei ~3km", dKm > 2.0 && dKm < 4.5);
+        // --- v1.17: capital-tag variant + diagnostic line ---
+        String sampleCap = sample.replace("\"locations\"","\"Locations\"")
+          .replace("\"locationsName\"","\"LocationsName\"")
+          .replace("\"location\"","\"Location\"")
+          .replace("\"locationName\"","\"LocationName\"")
+          .replace("\"weatherElement\"","\"WeatherElement\"")
+          .replace("\"elementName\"","\"ElementName\"")
+          .replace("\"elementValue\"","\"ElementValue\"")
+          .replace("\"value\":\"19\"","\"Temperature\":\"19\"");
+        JSONObject locCap = (JSONObject) find.invoke(null, new JSONObject(sampleCap), (Object) new String[]{"前鎮區"});
+        check("find capital-tag variant", locCap != null);
+        @SuppressWarnings("unchecked") Map<String,String> vCap =
+          (Map<String,String>) parse.invoke(null, locCap, LocalDateTime.of(2026,12,28,20,0));
+        check("parse capital-tag variant temp", vCap != null && "19".equals(vCap.get("temp")));
+        Method diag = Cwa.class.getDeclaredMethod("diagLine", double.class, double.class,
+          String.class, String.class, String[].class, Object[].class, String.class);
+        diag.setAccessible(true);
+        String d = (String) diag.invoke(null, 24.8158, 121.0282, "last-known 3m",
+          "臺灣省->新竹縣", new String[]{"竹北市"}, new Object[]{"新竹縣","竹北市",2.9}, "F-D0047-009");
+        check("diag coords 2dp", d.contains("24.82,121.03"));
+        check("diag source+county+cands", d.contains("last-known 3m") && d.contains("新竹縣") && d.contains("竹北市"));
+        check("diag nearest+dataset", d.contains("2.9km") && d.contains("F-D0047-009"));
+        String dNull = (String) diag.invoke(null, 22.62, 120.30, "fallback", null, null, null, null);
+        check("diag null-safe", dNull.contains("nearest=none") && dNull.contains("county=?"));
+        // resolveTownship diag capture: same-county nearest fills diagNear.
+        Method resolve = Cwa.class.getDeclaredMethod("resolveTownship", String.class, String.class,
+          JSONObject.class, String[].class, double.class, double.class, Object[][].class);
+        resolve.setAccessible(true);
+        Object[][] diagNear = new Object[1][];
+        Object[] res = (Object[]) resolve.invoke(null, "dummy", "高雄市", new JSONObject(sample),
+          new String[]{"不存在區"}, 22.575, 120.318, diagNear);
+        check("resolve same-county nearest", res != null && "高雄市".equals(res[0]));
+        check("resolve diagNear filled", diagNear[0] != null && "前鎮區".equals(diagNear[0][1]));
         System.out.println(pass+" passed, "+fail+" failed");
         if (fail>0) System.exit(1);
     }
