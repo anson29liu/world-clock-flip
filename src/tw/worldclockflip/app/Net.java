@@ -170,6 +170,38 @@ public class Net {
         return null;
     }
 
+    /** County + township candidates for coordinates (CWA
+     *  matching). Geocoder locale is forced to zh-TW; returns
+     *  {county, locality, subLocality, subAdminArea} with empty
+     *  candidates dropped, or null. County falls back to
+     *  subAdminArea when adminArea is missing. */
+    public static String[] reverseZh(Context ctx, double lat, double lon) {
+        try {
+            android.location.Geocoder g = new android.location.Geocoder(
+                    ctx, java.util.Locale.forLanguageTag("zh-TW"));
+            java.util.List<android.location.Address> list =
+                    g.getFromLocation(lat, lon, 1);
+            if (list != null && !list.isEmpty()) {
+                android.location.Address a = list.get(0);
+                String county = a.getAdminArea();
+                if (county == null || county.isEmpty())
+                    county = a.getSubAdminArea();
+                if (county == null || county.isEmpty()) return null;
+                java.util.List<String> out =
+                        new java.util.ArrayList<>();
+                out.add(county);
+                for (String cand : new String[]{a.getLocality(),
+                        a.getSubLocality(), a.getSubAdminArea()}) {
+                    if (cand != null && !cand.isEmpty()
+                            && !out.contains(cand))
+                        out.add(cand);
+                }
+                return out.toArray(new String[0]);
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
     public static double[] localCoords(Context ctx) {
         SharedPreferences p = Store.prefs(ctx);
         if (ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)

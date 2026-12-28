@@ -146,6 +146,29 @@ in-app — no need to download an APK by hand every time.
   Entries ≤40 and total uncompressed size ≤20 MB (zip-bomb
   protection); write paths are always assembled from a category
   whitelist.
+- **CWA weather (Taiwan only)**: Taiwan's Central Weather
+  Administration (CWA) covers **Taiwan townships only** — if you are
+  not in Taiwan, skip this; other countries always keep Open-Meteo.
+  With your own free CWA authorization key, local weather while in
+  Taiwan uses the CWA township forecast (every 3 hours: temperature,
+  feels-like, rain probability, condition). No key, abroad, or any
+  failure falls back to Open-Meteo automatically, and the widget
+  shows a small CWA / Open-Meteo source label. The key is stored
+  AES-GCM-encrypted (AndroidKeyStore) in a backup-excluded file;
+  if your township cannot be matched, or the key is rejected
+  (401, retried after 24 h or when you save/test again), the
+  widget simply keeps Open-Meteo. Open the app, scroll
+  to "CWA Weather (Taiwan only)", paste your key, Save, and use Test
+  to verify. The key is stored only on your phone — it is never in
+  the public code, so do not share it with anyone.
+
+  台灣使用者申請教學（中央氣象署）：
+  1. 到 https://opendata.cwa.gov.tw 註冊會員（免費）。
+  2. 完成信箱驗證後登入，在「會員專區」取得授權碼。
+  3. 打開 World Clock Flip，捲到「CWA Weather (Taiwan only)」，
+     貼上授權碼，按 Save，再按 Test 確認連線成功。
+  4. 授權碼只存在你的手機，請勿分享、勿貼到公開頁面或截圖外傳；
+     更新授權碼後舊碼會失效，記得回 app 重新貼上新碼。
 - **Check for updates**: the app checks once automatically when
   opened; you can also tap "Check for updates" manually.
 
@@ -243,6 +266,14 @@ prompt.
 - XML autoSize is not used (unreliable in RemoteViews); text shrinking
   is always done app-side via setTextViewTextSize.
 
+
+## v1.15 (2026-12-28)
+
+- CWA weather, bring your own key (Taiwan only): with a free Central
+  Weather Administration authorization key saved in the app, local
+  weather in Taiwan uses the CWA township forecast (F-D0047, every
+  3 hours); no key / abroad / failure falls back to Open-Meteo.
+  Header auth, key stored only on the phone, widget source label.
 
 ## v1.14 (2026-12-28)
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Exclude the CWA key prefs file from Auto Backup (API < 31).
+     The key is user-supplied and re-enterable; it must not leave
+     the phone in a backup. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="cwa_secret.xml" />
+</full-backup-content>

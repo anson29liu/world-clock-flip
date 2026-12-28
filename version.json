@@ -1,7 +1,7 @@
 {
-  "versionCode": 15,
-  "versionName": "1.14",
-  "apkUrl": "https://github.com/anson29liu/world-clock-flip/releases/download/v1.14/WorldClockFlip.apk",
-  "sha256": "1fb0aff38c96fc3c26efd905e330f18aa1a5ccc55010b0bc4f9468d2fbd4cda1",
-  "releaseNotes": "v1.14：內建十種天氣裝飾風格可選（原版/鮮明/極淡/細線/水彩/霓虹/剪紙/漸層光暈/點陣粒子/日系手繪），並支援自訂匯入透明 PNG/WebP（安全區裁切+不透明度）、風格包 zip 匯入/匯出分享；自訂優先、缺圖自動用內建風格。匯入安全強化：magic bytes 驗證、透明門檻、zip bomb 防護；修復點城市卡開啟選城市畫面閃退。"
+  "versionCode": 16,
+  "versionName": "1.15",
+  "apkUrl": "https://github.com/anson29liu/world-clock-flip/releases/download/v1.15/WorldClockFlip.apk",
+  "sha256": "c8b112ee2991d17bc6a221fa6aca0fdab44a5fb5b9bf6b49e7065623bfa5882e",
+  "releaseNotes": "v1.15：CWA 天氣自填金鑰（台灣限定 Taiwan only）— 填入免費中央氣象署授權碼後，在台灣本地天氣改用鄉鎮預報（逐3小時）；未填/出國/失敗自動 Open-Meteo，金鑰只存手機，widget 加來源小標。CWA weather with your own free key (Taiwan only); falls back to Open-Meteo elsewhere."
 }

@@ -394,6 +394,18 @@ public class WidgetProvider extends AppWidgetProvider {
                             .remove("local_country_code").apply();
                 }
                 boolean ok = Net.fetchWeather(ctx, "local", local[0], local[1]);
+                // Taiwan + user CWA key: township forecast overrides
+                // the Open-Meteo local values; any failure keeps them.
+                boolean cwa = Cwa.fetchLocal(ctx, local[0], local[1]);
+                // local_source is written only here, uniformly:
+                // CWA on CWA success, else Open-Meteo only when
+                // its local fetch succeeded (both failed = keep
+                // the previous label with the stale values).
+                if (cwa) Store.prefs(ctx).edit()
+                        .putString("local_source", "CWA").apply();
+                else if (ok) Store.prefs(ctx).edit()
+                        .putString("local_source", "Open-Meteo").apply();
+                ok = ok || cwa;
                 Store.City c1 = Store.slot(ctx, 1);
                 Store.City c2 = Store.slot(ctx, 2);
                 ok &= Net.fetchWeather(ctx, "slot1", c1.lat, c1.lon);
@@ -709,10 +721,17 @@ public class WidgetProvider extends AppWidgetProvider {
                 true, fontScale);
         rv.setTextViewTextSize(R.id.local_lo, TypedValue.COMPLEX_UNIT_SP, capSp);
         rv.setTextViewTextSize(R.id.local_hi, TypedValue.COMPLEX_UNIT_SP, capSp);
-        String condText = localCondText(p, m.leftAvail, scale, fontScale);
+        String source = p.getString("local_source", "Open-Meteo");
+        boolean showSource = m.leftAvail >= 120f;
+        rv.setViewVisibility(R.id.local_source,
+                showSource ? View.VISIBLE : View.GONE);
+        rv.setTextViewText(R.id.local_source, source);
+        float condAvail = m.leftAvail - (showSource
+                ? ("CWA".equals(source) ? 40f : 62f) : 0f);
+        String condText = localCondText(p, condAvail, scale, fontScale);
         rv.setTextViewText(R.id.local_cond, condText);
         rv.setTextViewTextSize(R.id.local_cond, TypedValue.COMPLEX_UNIT_SP,
-                fitSp(condText, m.leftAvail, 12.5f * scale, 7f, true, fontScale));
+                fitSp(condText, condAvail, 12.5f * scale, 7f, true, fontScale));
         float flipSp = fitSp("23", m.flipW - 8, 48f * scale, 20f,
                 true, fontScale);
         rv.setTextViewTextSize(R.id.flip_h, TypedValue.COMPLEX_UNIT_SP, flipSp);

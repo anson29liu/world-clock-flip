@@ -105,6 +105,18 @@
 - **檢查更新**：開啟 App 會自動檢查一次，也可按
   「Check for updates」手動檢查。
 
+- **CWA 天氣（台灣限定）**：中央氣象署只涵蓋台灣鄉鎮市區，人在國外不用設定，
+  國外城市一律維持 Open-Meteo。填入自己的免費授權碼後，在台灣時本地天氣改用
+  氣象署鄉鎮預報（逐 3 小時：溫度、體感、降雨機率、天氣現象）；未填、出國或
+  抓取失敗自動退回 Open-Meteo，widget 上有 CWA / Open-Meteo 來源小標。授權碼以 AndroidKeyStore
+  AES-GCM 加密存放在排除備份的檔案；鄉鎮匹配不到、或授權碼被拒
+  （401，24 小時後或重新儲存/測試才再試）時，自動維持 Open-Meteo。
+  申請教學：1) 到 https://opendata.cwa.gov.tw 註冊會員（免費）；
+  2) 完成信箱驗證後登入，在「會員專區」取得授權碼；
+  3) 打開 app 捲到「CWA Weather (Taiwan only)」貼上授權碼，按 Save，
+  再按 Test 確認連線成功。授權碼只存在你的手機、永遠不寫進公開程式碼，
+  請勿分享或截圖外傳；更新授權碼後舊碼失效，記得回 app 貼新碼。
+
 ## 線上更新流程
 
 ```
@@ -171,6 +183,12 @@
 - 響應式目前以 onAppWidgetOptionsChanged 讀實際寬高、App 端量測縮字實作；長期可評估 Android 12+ RemoteViews SizeF map 多版面方案，現階段不做（維護成本與 Nova 相容性未驗證）。
 - 不使用 XML autoSize（RemoteViews 支援不可靠），縮字一律 App 端 setTextViewTextSize。
 
+
+## v1.15（2026-12-28）
+
+- CWA 天氣自填金鑰（台灣限定）：填入免費氣象署授權碼後，在台灣本地天氣改用
+  鄉鎮預報（F-D0047，逐 3 小時）；未填／出國／失敗自動 Open-Meteo。
+  Header 帶法、金鑰只存手機、widget 來源小標。
 
 ## v1.14（2026-12-28）
 

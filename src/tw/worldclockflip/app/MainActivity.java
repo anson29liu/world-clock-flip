@@ -5,7 +5,10 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.net.Uri;
+import android.text.InputType;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
@@ -39,8 +42,53 @@ public class MainActivity extends Activity {
         Button update = findViewById(R.id.main_btn_update);
         update.setOnClickListener(v -> UpdateManager.check(this, true,
                 msg -> status.setText(msg)));
+        setupCwa();
         refreshStatus();
         UpdateManager.autoCheck(this, msg -> status.setText(msg));
+    }
+
+    private void setupCwa() {
+        EditText input = findViewById(R.id.cwa_key_input);
+        TextView cwaStatus = findViewById(R.id.cwa_status);
+        String saved = Cwa.key(this);
+        if (!saved.isEmpty()) input.setText(saved);
+        cwaStatus.setText(saved.isEmpty()
+                ? getString(R.string.cwa_none)
+                : getString(R.string.cwa_saved));
+        Button show = findViewById(R.id.cwa_btn_show);
+        show.setOnClickListener(v -> {
+            boolean hidden = (input.getInputType()
+                    & InputType.TYPE_TEXT_VARIATION_PASSWORD) != 0;
+            input.setInputType(InputType.TYPE_CLASS_TEXT | (hidden
+                    ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    : InputType.TYPE_TEXT_VARIATION_PASSWORD));
+            input.setSelection(input.getText().length());
+            show.setText(hidden ? R.string.cwa_hide : R.string.cwa_show);
+        });
+        findViewById(R.id.cwa_btn_save).setOnClickListener(v -> {
+            Cwa.saveKey(this, input.getText().toString());
+            cwaStatus.setText(Cwa.key(this).isEmpty()
+                    ? getString(R.string.cwa_none)
+                    : getString(R.string.cwa_saved));
+            WidgetProvider.requestUpdate(this, true);
+        });
+        findViewById(R.id.cwa_btn_test).setOnClickListener(v -> {
+            cwaStatus.setText(R.string.cwa_testing);
+            String k = input.getText().toString();
+            new Thread(() -> {
+                String msg = Cwa.testKey(this, k);
+                runOnUiThread(() -> cwaStatus.setText(msg));
+            }).start();
+        });
+        findViewById(R.id.cwa_btn_apply).setOnClickListener(v ->
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://opendata.cwa.gov.tw"))));
+        findViewById(R.id.cwa_btn_clear).setOnClickListener(v -> {
+            Cwa.clearKey(this);
+            input.setText("");
+            cwaStatus.setText(R.string.cwa_cleared);
+            WidgetProvider.requestUpdate(this, true);
+        });
     }
 
     private void openPicker(int slot) {

@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="24dp"
     android:background="#FF16283C">
+<LinearLayout
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:padding="24dp">
     <TextView android:id="@+id/main_title"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="@string/app_name" android:textColor="#FFFFFFFF" android:textSize="26sp" />
@@ -33,8 +35,42 @@
     <Button android:id="@+id/main_btn_update"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="@string/main_btn_update" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="24dp" android:text="@string/cwa_title"
+        android:textColor="#FFFFFFFF" android:textSize="20sp" android:textStyle="bold" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:text="@string/cwa_help"
+        android:textColor="#FFDCE9F2" android:textSize="14sp" />
+    <EditText android:id="@+id/cwa_key_input"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:hint="@string/cwa_hint"
+        android:inputType="textPassword" android:singleLine="true"
+        android:textColor="#FFFFFFFF" android:textColorHint="#FF7E97AB" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:layout_marginTop="8dp">
+        <Button android:id="@+id/cwa_btn_show" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="@string/cwa_show" />
+        <Button android:id="@+id/cwa_btn_save" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:text="@string/cwa_save" />
+        <Button android:id="@+id/cwa_btn_test" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:text="@string/cwa_test" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:layout_marginTop="8dp">
+        <Button android:id="@+id/cwa_btn_apply" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="@string/cwa_apply" />
+        <Button android:id="@+id/cwa_btn_clear" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:text="@string/cwa_clear" />
+    </LinearLayout>
+    <TextView android:id="@+id/cwa_status"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:textColor="#FFBFE8DD" android:textSize="14sp" />
     <TextView android:id="@+id/main_version"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="16dp" android:gravity="center"
         android:textColor="#FF9FB6C9" android:textSize="13sp" />
 </LinearLayout>
+</ScrollView>

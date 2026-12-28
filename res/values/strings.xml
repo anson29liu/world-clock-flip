@@ -67,4 +67,17 @@ Decor style and custom weather images: use the button below.\n\nAllow location o
     <string name="decor_apply">Apply</string>
     <string name="decor_applied_custom">Custom decor applied</string>
     <string name="decor_import_failed">Import failed. Try another transparent PNG or WebP.</string>
+    <string name="cwa_title">CWA Weather (Taiwan only)</string>
+    <string name="cwa_help">Taiwan only — Taiwan\'s Central Weather Administration (CWA) covers Taiwan townships; other countries keep Open-Meteo.\n\nWith your own free CWA key, local weather in Taiwan uses the CWA township forecast (every 3 hours). No key, abroad, or any failure falls back to Open-Meteo automatically.\n\nGet a free key: register at opendata.cwa.gov.tw, then find your authorization key in the member area. The key is stored only on this phone, never in the public code. Do not share it.\n\n台灣使用者：到 opendata.cwa.gov.tw 註冊會員，登入後在「會員專區」取得授權碼，貼到下方欄位儲存即可。授權碼只存在你的手機，請勿分享給他人。</string>
+    <string name="cwa_hint">CWA authorization key</string>
+    <string name="cwa_show">Show</string>
+    <string name="cwa_hide">Hide</string>
+    <string name="cwa_save">Save</string>
+    <string name="cwa_test">Test</string>
+    <string name="cwa_apply">Get a free key</string>
+    <string name="cwa_clear">Clear key</string>
+    <string name="cwa_saved">Key saved on this phone. Taiwan township forecast on.</string>
+    <string name="cwa_cleared">Key cleared. Local weather uses Open-Meteo.</string>
+    <string name="cwa_none">No key saved — local weather uses Open-Meteo.</string>
+    <string name="cwa_testing">Testing…</string>
 </resources>
