@@ -257,8 +257,8 @@ public class Cwa {
             return true; // main island + Penghu + Green/Orchid Is.
         if (lat >= 24.35 && lat <= 24.55 && lon >= 118.2 && lon <= 118.55)
             return true; // Kinmen (Xiamen at lon 118.09 excluded)
-        if (lat >= 25.95 && lat <= 26.35 && lon >= 119.85 && lon <= 120.55)
-            return true; // Matsu / Lienchiang
+        if (lat >= 25.95 && lat <= 26.45 && lon >= 119.85 && lon <= 120.55)
+            return true; // Matsu / Lienchiang (incl. Dongyin)
         return false;
     }
 
@@ -269,7 +269,7 @@ public class Cwa {
         // thread (WidgetProvider fetch thread / settings Test).
         conn.setConnectTimeout(10000);
         conn.setReadTimeout(15000);
-        conn.setRequestProperty("User-Agent", "WorldClockFlip/1.15");
+        conn.setRequestProperty("User-Agent", "WorldClockFlip/1.16");
         conn.setRequestProperty("accept", "application/json");
         // Header auth (verified live); key stays out of the URL.
         conn.setRequestProperty("Authorization", sanitizeKey(key));
@@ -386,25 +386,121 @@ public class Cwa {
         }
     }
 
+    /** English / romanization variants of major townships ->
+     *  Chinese dataset name. Some devices' Geocoder returns an
+     *  English locality ("Zhubei City", older "Chupei") despite
+     *  a zh-TW locale request. Keys are lowercased with spaces,
+     *  hyphens and a trailing city/district/township stripped. */
+    private static final Map<String, String> EN_TOWNSHIP = new HashMap<>();
+    static {
+        String[][] en = {
+                {"zhubei", "竹北市"}, {"chupei", "竹北市"},
+                {"jhubei", "竹北市"}, {"zhudong", "竹東鎮"},
+                {"chutung", "竹東鎮"}, {"hukou", "湖口鄉"},
+                {"xinfeng", "新豐鄉"}, {"xinpu", "新埔鎮"},
+                {"guanxi", "關西鎮"}, {"zhongli", "中壢區"},
+                {"chungli", "中壢區"}, {"taoyuan", "桃園區"},
+                {"banqiao", "板橋區"}, {"panchiao", "板橋區"},
+                {"tamsui", "淡水區"}, {"danshui", "淡水區"},
+                {"xindian", "新店區"}, {"shilin", "士林區"},
+                {"beitou", "北投區"}, {"neihu", "內湖區"},
+                {"wenshan", "文山區"}, {"zhongzheng", "中正區"},
+                {"daan", "大安區"}, {"xinyi", "信義區"},
+                {"sanchong", "三重區"}, {"zhonghe", "中和區"},
+                {"xinzhuang", "新莊區"}, {"fengyuan", "豐原區"},
+                {"dali", "大里區"}, {"yongkang", "永康區"},
+                {"anping", "安平區"}, {"zuoying", "左營區"},
+                {"fengshan", "鳳山區"}, {"qianzhen", "前鎮區"},
+                {"yilan", "宜蘭市"}, {"luodong", "羅東鎮"},
+                {"miaoli", "苗栗市"}, {"toufen", "頭份市"},
+                {"zhunan", "竹南鎮"}, {"changhua", "彰化市"},
+                {"yuanlin", "員林市"}, {"nantou", "南投市"},
+                {"caotun", "草屯鎮"}, {"puli", "埔里鎮"},
+                {"douliu", "斗六市"}, {"touliu", "斗六市"},
+                {"taibao", "太保市"}, {"puzi", "朴子市"},
+                {"pingtung", "屏東市"}, {"chaozhou", "潮州鎮"},
+                {"hengchun", "恆春鎮"}, {"taitung", "臺東市"},
+                {"hualien", "花蓮市"}, {"jian", "吉安鄉"},
+                {"magong", "馬公市"}, {"keelung", "仁愛區"},
+                {"jinmen", "金城鎮"}, {"kinmen", "金城鎮"}};
+        for (String[] r : en) EN_TOWNSHIP.put(r[0], r[1]);
+    }
+
+    /** Chinese name for an English Geocoder locality, else null. */
+    static String englishTownship(String cand) {
+        if (cand == null) return null;
+        String k = cand.toLowerCase(Locale.ROOT)
+                .replace(" ", "").replace("-", "").replace("'", "");
+        for (String suf : new String[]{"township", "district",
+                "city", "town"}) {
+            if (k.endsWith(suf) && k.length() > suf.length()) {
+                k = k.substring(0, k.length() - suf.length());
+                break;
+            }
+        }
+        return EN_TOWNSHIP.get(k);
+    }
+
+    /** All 22 Chinese county names, for address-line checks. */
+    private static final String[] COUNTY_NAMES = {
+            "宜蘭縣", "桃園市", "新竹縣", "苗栗縣", "彰化縣",
+            "南投縣", "雲林縣", "嘉義縣", "屏東縣", "臺東縣",
+            "花蓮縣", "澎湖縣", "基隆市", "新竹市", "嘉義市",
+            "臺北市", "高雄市", "新北市", "臺中市", "臺南市",
+            "連江縣", "金門縣"};
+
+    /** Address-line containment match, guarded against false
+     *  hits (a road or a same-named township in another county):
+     *  the candidate must contain the full township name (stem
+     *  + 區/鄉/鎮/市 suffix) with no conflicting county name,
+     *  or the bare stem together with this dataset's county
+     *  name. A bare stem alone ("竹北路…") never matches. */
+    static boolean addressLineMatches(String cand, String name,
+                                      String county) {
+        String c = norm(cand), n = norm(name), co = norm(county);
+        if (c.isEmpty() || n.isEmpty()) return false;
+        if (c.contains(n)) {
+            // Reject when the address names a different county
+            // (e.g. 基隆市中正區 against the 臺北市 dataset).
+            for (String other : COUNTY_NAMES) {
+                if (!norm(other).equals(co) && c.contains(norm(other))
+                        && (co.isEmpty() || !c.contains(co)))
+                    return false;
+            }
+            return true;
+        }
+        String stem = normTownship(n);
+        // Stem must be >= 2 chars: 東區/西區 stems are a single
+        // character that appears in countless road names.
+        return stem.length() >= 2 && !co.isEmpty()
+                && c.contains(stem) && c.contains(co);
+    }
+
     /** Find a township in a county dataset response by any of
      *  the candidate names (Geocoder locality / subLocality /
-     *  subAdminArea). Returns null when nothing matches — the
-     *  caller then falls back to Open-Meteo rather than showing
-     *  some other township's weather. */
+     *  subAdminArea / address line). Returns null when nothing
+     *  matches — the caller then falls back to Open-Meteo
+     *  rather than showing some other township's weather. */
     static JSONObject findTownship(JSONObject root,
                                    String... candidates) {
         try {
             JSONArray locations = root.getJSONObject("records")
                     .getJSONArray("locations");
             if (locations.length() == 0) return null;
+            String county = locations.getJSONObject(0)
+                    .optString("locationsName", "");
             JSONArray locs = locations.getJSONObject(0)
                     .getJSONArray("location");
             for (String cand : candidates) {
                 if (norm(cand).isEmpty()) continue;
+                String enName = englishTownship(cand);
                 for (int i = 0; i < locs.length(); i++) {
                     JSONObject l = locs.getJSONObject(i);
-                    if (townshipMatches(cand,
-                            l.optString("locationName")))
+                    String name = l.optString("locationName");
+                    if (townshipMatches(cand, name)
+                            || (enName != null
+                            && townshipMatches(enName, name))
+                            || addressLineMatches(cand, name, county))
                         return l;
                 }
             }
@@ -412,6 +508,191 @@ public class Cwa {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** Approximate representative points of major townships/
+     *  districts (several per county, incl. offshore islands
+     *  and mountain townships), used ONLY when Geocoder name
+     *  matching fails (e.g. Zhubei, where the device Geocoder
+     *  may return an English locality or the neighbouring
+     *  Hsinchu City as admin area, so "竹北市" never matches
+     *  the fetched county dataset). Areas with no point within
+     *  NEAREST_MAX_KM are deliberately NOT covered: they fall
+     *  back to Open-Meteo rather than risk a wrong township.
+     *  {county, township, lat, lon} */
+    static final double NEAREST_MAX_KM = 8.0;
+    /** Cross-county nearest is adopted only when this close… */
+    static final double NEAREST_CROSS_MAX_KM = 6.0;
+    /** …and at least this much nearer than the same-county best. */
+    static final double NEAREST_CROSS_GAP_KM = 2.0;
+    /** Same-county distance weight in the comparison. */
+    static final double NEAREST_SAME_WEIGHT = 0.7;
+    private static final Object[][] CENTROIDS = {
+        {"宜蘭縣","宜蘭市",24.702,121.738},{"宜蘭縣","羅東鎮",24.677,121.769},
+        {"宜蘭縣","礁溪鄉",24.821,121.772},{"宜蘭縣","蘇澳鎮",24.596,121.851},
+        {"宜蘭縣","冬山鄉",24.635,121.791},{"宜蘭縣","大同鄉",24.675,121.605},
+        {"桃園市","桃園區",24.994,121.300},{"桃園市","中壢區",24.954,121.225},
+        {"桃園市","龍潭區",24.864,121.215},{"桃園市","大溪區",24.881,121.287},
+        {"桃園市","楊梅區",24.912,121.146},{"桃園市","復興區",24.820,121.352},
+        {"新竹縣","竹北市",24.838,121.012},{"新竹縣","竹東鎮",24.739,121.088},
+        {"新竹縣","湖口鄉",24.900,120.995},{"新竹縣","新豐鄉",24.898,120.968},
+        {"新竹縣","新埔鎮",24.845,121.070},{"新竹縣","關西鎮",24.790,121.177},
+        {"新竹縣","北埔鄉",24.700,121.057},{"新竹縣","尖石鄉",24.709,121.204},
+        {"新竹縣","五峰鄉",24.637,121.124},
+        {"苗栗縣","苗栗市",24.560,120.821},{"苗栗縣","頭份市",24.685,120.908},
+        {"苗栗縣","竹南鎮",24.684,120.873},{"苗栗縣","苑裡鎮",24.442,120.655},
+        {"苗栗縣","通霄鎮",24.490,120.678},{"苗栗縣","大湖鄉",24.425,120.865},
+        {"苗栗縣","南庄鄉",24.600,120.999},{"苗栗縣","泰安鄉",24.467,120.917},
+        {"彰化縣","彰化市",24.081,120.538},{"彰化縣","員林市",23.958,120.572},
+        {"彰化縣","鹿港鎮",24.058,120.434},{"彰化縣","二林鎮",23.904,120.369},
+        {"彰化縣","北斗鎮",23.873,120.524},{"彰化縣","溪湖鎮",23.960,120.479},
+        {"南投縣","南投市",23.913,120.684},{"南投縣","草屯鎮",23.978,120.687},
+        {"南投縣","埔里鎮",23.967,120.967},{"南投縣","竹山鎮",23.756,120.677},
+        {"南投縣","集集鎮",23.828,120.785},{"南投縣","魚池鄉",23.893,120.933},
+        {"南投縣","仁愛鄉",24.024,121.134},{"南投縣","信義鄉",23.699,120.864},
+        {"雲林縣","斗六市",23.709,120.543},{"雲林縣","斗南鎮",23.677,120.478},
+        {"雲林縣","虎尾鎮",23.708,120.433},{"雲林縣","西螺鎮",23.800,120.466},
+        {"雲林縣","北港鎮",23.567,120.304},{"雲林縣","麥寮鄉",23.754,120.252},
+        {"嘉義縣","太保市",23.458,120.333},{"嘉義縣","朴子市",23.465,120.244},
+        {"嘉義縣","民雄鄉",23.551,120.431},{"嘉義縣","大林鎮",23.603,120.466},
+        {"嘉義縣","梅山鄉",23.581,120.556},{"嘉義縣","阿里山鄉",23.510,120.805},
+        {"嘉義縣","布袋鎮",23.379,120.164},{"嘉義縣","東石鄉",23.459,120.148},
+        {"屏東縣","屏東市",22.673,120.487},{"屏東縣","潮州鎮",22.551,120.541},
+        {"屏東縣","東港鎮",22.462,120.447},{"屏東縣","恆春鎮",21.945,120.746},
+        {"屏東縣","內埔鄉",22.614,120.565},{"屏東縣","枋寮鄉",22.363,120.595},
+        {"屏東縣","萬丹鄉",22.586,120.488},{"屏東縣","霧臺鄉",22.742,120.714},
+        {"臺東縣","臺東市",22.758,121.144},{"臺東縣","成功鎮",23.099,121.371},
+        {"臺東縣","關山鎮",23.047,121.161},{"臺東縣","池上鄉",23.122,121.218},
+        {"臺東縣","太麻里鄉",22.616,120.978},{"臺東縣","大武鄉",22.342,120.896},
+        {"臺東縣","綠島鄉",22.661,121.490},{"臺東縣","蘭嶼鄉",22.046,121.556},
+        {"花蓮縣","花蓮市",23.991,121.602},{"花蓮縣","吉安鄉",23.967,121.568},
+        {"花蓮縣","玉里鎮",23.339,121.317},{"花蓮縣","鳳林鎮",23.746,121.453},
+        {"花蓮縣","新城鄉",24.130,121.645},{"花蓮縣","秀林鄉",24.114,121.624},
+        {"花蓮縣","瑞穗鄉",23.500,121.377},{"花蓮縣","光復鄉",23.669,121.420},
+        {"澎湖縣","馬公市",23.570,119.579},{"澎湖縣","湖西鄉",23.592,119.667},
+        {"澎湖縣","白沙鄉",23.658,119.600},{"澎湖縣","西嶼鄉",23.595,119.508},
+        {"澎湖縣","望安鄉",23.371,119.500},{"澎湖縣","七美鄉",23.205,119.430},
+        {"基隆市","仁愛區",25.128,121.741},{"基隆市","中正區",25.141,121.768},
+        {"基隆市","安樂區",25.131,121.711},{"基隆市","七堵區",25.096,121.710},
+        {"新竹市","東區",24.801,120.971},{"新竹市","北區",24.821,120.963},
+        {"新竹市","香山區",24.763,120.925},
+        {"嘉義市","東區",23.481,120.456},{"嘉義市","西區",23.478,120.438},
+        {"臺北市","中正區",25.032,121.519},{"臺北市","大安區",25.026,121.543},
+        {"臺北市","信義區",25.030,121.565},{"臺北市","士林區",25.093,121.525},
+        {"臺北市","內湖區",25.069,121.589},{"臺北市","文山區",24.989,121.575},
+        {"臺北市","北投區",25.132,121.501},
+        {"新北市","板橋區",25.011,121.461},{"新北市","新莊區",25.036,121.450},
+        {"新北市","中和區",24.999,121.500},{"新北市","三重區",25.062,121.487},
+        {"新北市","淡水區",25.169,121.445},{"新北市","新店區",24.968,121.541},
+        {"新北市","汐止區",25.066,121.640},{"新北市","土城區",24.972,121.444},
+        {"新北市","樹林區",24.991,121.424},{"新北市","三峽區",24.934,121.369},
+        {"新北市","瑞芳區",25.109,121.806},{"新北市","烏來區",24.865,121.551},
+        {"臺中市","西屯區",24.162,120.617},{"臺中市","豐原區",24.253,120.720},
+        {"臺中市","大里區",24.099,120.680},{"臺中市","北屯區",24.177,120.690},
+        {"臺中市","沙鹿區",24.233,120.568},{"臺中市","大甲區",24.348,120.622},
+        {"臺中市","太平區",24.126,120.718},{"臺中市","霧峰區",24.065,120.697},
+        {"臺中市","和平區",24.198,121.010},
+        {"臺南市","東區",22.980,120.228},{"臺南市","永康區",23.022,120.253},
+        {"臺南市","安平區",22.992,120.165},{"臺南市","新營區",23.308,120.317},
+        {"臺南市","佳里區",23.160,120.176},{"臺南市","麻豆區",23.181,120.248},
+        {"臺南市","善化區",23.130,120.296},{"臺南市","玉井區",23.124,120.461},
+        {"高雄市","前鎮區",22.575,120.318},{"高雄市","鳳山區",22.627,120.356},
+        {"高雄市","左營區",22.687,120.293},{"高雄市","三民區",22.650,120.323},
+        {"高雄市","岡山區",22.796,120.295},{"高雄市","旗山區",22.888,120.482},
+        {"高雄市","美濃區",22.901,120.541},{"高雄市","林園區",22.509,120.397},
+        {"金門縣","金城鎮",24.432,118.318},{"金門縣","金湖鎮",24.454,118.413},
+        {"金門縣","金沙鎮",24.490,118.419},{"金門縣","金寧鄉",24.457,118.329},
+        {"金門縣","烈嶼鄉",24.431,118.237},
+        {"連江縣","南竿鄉",26.150,119.935},{"連江縣","北竿鄉",26.222,119.999},
+        {"連江縣","莒光鄉",25.960,119.935},{"連江縣","東引鄉",26.368,120.485},
+    };
+
+    static double haversineKm(double lat1, double lon1,
+                              double lat2, double lon2) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1))
+                * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 6371.0 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    /** Nearest known township representative point, as
+     *  {county, township, actualDistanceKm}, else null.
+     *  Rules (Gemini v1.16 review): overall cap NEAREST_MAX_KM
+     *  (8 km); same-county candidates (countyHint from the
+     *  Geocoder) compete at NEAREST_SAME_WEIGHT (0.7x) of their
+     *  actual distance; a cross-county point is adopted only
+     *  when it is < NEAREST_CROSS_MAX_KM (6 km) away AND more
+     *  than NEAREST_CROSS_GAP_KM (2 km) nearer (actual) than
+     *  the same-county best AND still wins the weighted
+     *  comparison. With no usable county hint, plain nearest
+     *  within the cap. Beyond the cap: null -> Open-Meteo. */
+    static Object[] nearestPlace(double lat, double lon,
+                                 String countyHint) {
+        String hint = norm(countyHint);
+        boolean hasHint = datasetForCounty(countyHint) != null;
+        Object[] bestSame = null, bestCross = null, bestAny = null;
+        double sameKm = Double.MAX_VALUE, crossKm = Double.MAX_VALUE,
+                anyKm = Double.MAX_VALUE;
+        for (Object[] c : CENTROIDS) {
+            double km = haversineKm(lat, lon,
+                    (Double) c[2], (Double) c[3]);
+            if (km < anyKm) {
+                anyKm = km;
+                bestAny = new Object[]{c[0], c[1], km};
+            }
+            if (hasHint && norm((String) c[0]).equals(hint)) {
+                if (km < sameKm) {
+                    sameKm = km;
+                    bestSame = new Object[]{c[0], c[1], km};
+                }
+            } else if (km < crossKm) {
+                crossKm = km;
+                bestCross = new Object[]{c[0], c[1], km};
+            }
+        }
+        if (!hasHint)
+            return anyKm <= NEAREST_MAX_KM ? bestAny : null;
+        boolean crossOk = bestCross != null
+                && crossKm < NEAREST_CROSS_MAX_KM
+                && (bestSame == null
+                    || sameKm - crossKm > NEAREST_CROSS_GAP_KM)
+                && crossKm < NEAREST_SAME_WEIGHT * sameKm;
+        if (crossOk) return bestCross;
+        return sameKm <= NEAREST_MAX_KM ? bestSame : null;
+    }
+
+    static Object[] nearestPlace(double lat, double lon) {
+        return nearestPlace(lat, lon, null);
+    }
+
+    /** Resolve a township location: name match first; on failure,
+     *  nearest-centroid fallback (fetching that county's dataset
+     *  when it differs, e.g. Geocoder said Hsinchu City but the
+     *  coordinates are in Zhubei, Hsinchu County). Returns
+     *  {county, JSONObject location} or null. */
+    private static Object[] resolveTownship(String key, String county,
+            JSONObject root, String[] cands, double lat, double lon)
+            throws Exception {
+        JSONObject loc = findTownship(root, cands);
+        if (loc != null) return new Object[]{county, loc};
+        Object[] near = nearestPlace(lat, lon, county);
+        if (near == null) return null;
+        String nearCounty = (String) near[0];
+        String nearTown = (String) near[1];
+        if (norm(nearCounty).equals(norm(county))) {
+            loc = findTownship(root, nearTown);
+        } else {
+            String ds = datasetForCounty(nearCounty);
+            if (ds == null) return null;
+            JSONObject root2 = new JSONObject(get(ds, key));
+            if (!"true".equals(root2.optString("success"))) return null;
+            loc = findTownship(root2, nearTown);
+            county = nearCounty;
+        }
+        return loc == null ? null : new Object[]{county, loc};
     }
 
     /**
@@ -437,8 +718,11 @@ public class Cwa {
             if (!"true".equals(root.optString("success"))) return false;
             String[] cands = new String[zh.length - 1];
             System.arraycopy(zh, 1, cands, 0, cands.length);
-            JSONObject loc = findTownship(root, cands);
-            if (loc == null) return false;
+            Object[] resolved = resolveTownship(key, county, root,
+                    cands, lat, lon);
+            if (resolved == null) return false;
+            county = (String) resolved[0];
+            JSONObject loc = (JSONObject) resolved[1];
             LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Taipei"));
             Map<String, String> v = parseTownship(loc, now);
             if (v == null) return false;
@@ -491,10 +775,13 @@ public class Cwa {
             clearCooldown(ctx);
             String[] cands = zh == null ? new String[0]
                     : java.util.Arrays.copyOfRange(zh, 1, zh.length);
-            JSONObject loc = findTownship(root, cands);
-            if (loc == null)
+            Object[] resolved = resolveTownship(clean, county, root,
+                    cands, c[0], c[1]);
+            if (resolved == null)
                 return "OK — key works (township not matched here; "
                         + "widget will fall back to Open-Meteo).";
+            county = (String) resolved[0];
+            JSONObject loc = (JSONObject) resolved[1];
             LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Taipei"));
             Map<String, String> v = parseTownship(loc, now);
             if (v == null) return "Key works, but no forecast parsed.";

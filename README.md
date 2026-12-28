@@ -358,3 +358,8 @@ prompt.
    constant points to).
 5. Open the app on a phone and verify it picks up the new-version
    prompt.
+
+## v1.16 (2026-12-28)
+
+- Fix CWA township matching failures (e.g. Zhubei, where the device Geocoder may return an English locality or the neighbouring county): name-match failure now falls back to the nearest known township point within 8 km (same-county points preferred; a neighbouring county is adopted only when clearly nearer), fetching that county's dataset when needed; beyond the threshold it falls back to Open-Meteo rather than risk a wrong township. Test shows the matched county + township.
+- New app icon: flip-clock cards with a hand-drawn sun (adaptive + round icon).

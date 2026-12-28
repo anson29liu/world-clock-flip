@@ -268,3 +268,8 @@
    （raw URL：`https://raw.githubusercontent.com/anson29liu/world-clock-flip/main/version.json`），
    或更新 Release asset（二選一，App 常數指向哪個就維護哪個）。
 5. 手機開 App 驗證能抓到新版提示。
+
+## v1.16 (2026-12-28)
+
+- 修復竹北等地 CWA 鄉鎮匹配失敗（Geocoder 回英文地名或鄰近縣市）：名稱匹配失敗改座標最近鄉鎮，8km 門檻內才採用（同縣市優先，跨縣市須明顯較近），超過退 Open-Meteo 不誤配；Test 顯示匹配到的縣市鄉鎮。
+- 新 App icon：翻頁鐘雙卡＋手繪太陽（adaptive + round icon）。

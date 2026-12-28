@@ -191,7 +191,8 @@ public class Net {
                         new java.util.ArrayList<>();
                 out.add(county);
                 for (String cand : new String[]{a.getLocality(),
-                        a.getSubLocality(), a.getSubAdminArea()}) {
+                        a.getSubLocality(), a.getSubAdminArea(),
+                        a.getFeatureName(), a.getAddressLine(0)}) {
                     if (cand != null && !cand.isEmpty()
                             && !out.contains(cand))
                         out.add(cand);

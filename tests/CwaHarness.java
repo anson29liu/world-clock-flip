@@ -71,6 +71,66 @@ public class CwaHarness {
         check("cooldown active", (Boolean)cd.invoke(null,now,now-3600000L));
         check("cooldown expired 24h", !(Boolean)cd.invoke(null,now,now-25L*3600000L));
         check("cooldown none", !(Boolean)cd.invoke(null,now,0L));
+        // --- v1.16 Zhubei nearest-centroid fallback ---
+        Method near = Cwa.class.getDeclaredMethod("nearestPlace", double.class, double.class); near.setAccessible(true);
+        Object[] zhubei = (Object[]) near.invoke(null, 24.8158, 121.0282);
+        check("nearest zhubei county", zhubei != null && "新竹縣".equals(zhubei[0]));
+        check("nearest zhubei township", zhubei != null && "竹北市".equals(zhubei[1]));
+        check("nearest zhubei within threshold", zhubei != null && (Double)zhubei[2] <= 8.0);
+        check("nearest far rejected", near.invoke(null, 23.5, 120.9)==null);
+        check("nearest kaohsiung", "高雄市".equals(((Object[])near.invoke(null,22.62,120.30))[0]));
+        String sampleHc = sample.replace("高雄市","新竹縣").replace("前鎮區","竹北市");
+        check("find zhubei by name", findV.invoke(null, new JSONObject(sampleHc), (Object)new String[]{"竹北市"})!=null);
+        check("find zhubei english candidate", findV.invoke(null, new JSONObject(sampleHc), (Object)new String[]{"Zhubei City"})!=null);
+        check("find zhubei in address line", findV.invoke(null, new JSONObject(sampleHc), (Object)new String[]{"新竹縣竹北市光明六路"})!=null);
+
+        // --- Gemini v1.16 fixes: nearest rules ---
+        Method nearH = Cwa.class.getDeclaredMethod("nearestPlace", double.class, double.class, String.class); nearH.setAccessible(true);
+        Object[] zbCross = (Object[]) nearH.invoke(null, 24.8158, 121.0282, "新竹市");
+        check("nearest zhubei cross-county adopted", zbCross != null && "新竹縣".equals(zbCross[0]) && "竹北市".equals(zbCross[1]));
+        Object[] zbSame = (Object[]) nearH.invoke(null, 24.8158, 121.0282, "新竹縣");
+        check("nearest zhubei same-county", zbSame != null && "竹北市".equals(zbSame[1]));
+        // Cross nearer but gap <=2km: same-county wins.
+        Object[] gapCase = (Object[]) nearH.invoke(null, 24.825, 120.995, "新竹市");
+        check("nearest cross gap<=2 same wins", gapCase != null && "新竹市".equals(gapCase[0]));
+        // Cross best 6-8km, same-county >8km: rejected -> null.
+        check("nearest cross >=6km rejected", nearH.invoke(null, 24.75, 121.35, "宜蘭縣")==null);
+        // Overall 8km cap with hint.
+        check("nearest cap 8km with hint", nearH.invoke(null, 23.5, 120.9, "南投縣")==null);
+        // Island / mountain coverage points resolve to themselves.
+        Object[] lanyu = (Object[]) nearH.invoke(null, 22.046, 121.556, "臺東縣");
+        check("nearest lanyu island", lanyu != null && "蘭嶼鄉".equals(lanyu[1]));
+        Object[] dongyin = (Object[]) nearH.invoke(null, 26.368, 120.485, "連江縣");
+        check("nearest dongyin island", dongyin != null && "東引鄉".equals(dongyin[1]));
+        check("box dongyin", (Boolean)box.invoke(null,26.368,120.485));
+        Object[] alishan = (Object[]) nearH.invoke(null, 23.510, 120.805, "嘉義縣");
+        check("nearest alishan mountain", alishan != null && "阿里山鄉".equals(alishan[1]));
+        // CENTROIDS coverage: >=100 points, every county >=2.
+        Field cf = Cwa.class.getDeclaredField("CENTROIDS"); cf.setAccessible(true);
+        Object[][] cents = (Object[][]) cf.get(null);
+        check("centroids >=100 points", cents.length >= 100);
+        java.util.Map<String,Integer> perCounty = new java.util.HashMap<>();
+        for (Object[] c : cents) perCounty.merge((String)c[0], 1, Integer::sum);
+        boolean allCounties = perCounty.size()==22;
+        for (String c : counties) if (perCounty.getOrDefault(c,0) < 2) allCounties = false;
+        check("centroids every county >=2", allCounties);
+
+        // --- Gemini v1.16 fixes: address-line guard + English ---
+        check("address bare stem road no match", findV.invoke(null, new JSONObject(sampleHc), (Object)new String[]{"竹北路100號"})==null);
+        check("address stem+county match", findV.invoke(null, new JSONObject(sampleHc), (Object)new String[]{"新竹縣竹北光明六路"})!=null);
+        String sampleTp = sample.replace("高雄市","臺北市").replace("前鎮區","中正區");
+        check("address conflicting county no match", findV.invoke(null, new JSONObject(sampleTp), (Object)new String[]{"基隆市中正區義一路"})==null);
+        check("address own county match", findV.invoke(null, new JSONObject(sampleTp), (Object)new String[]{"臺北市中正區重慶南路"})!=null);
+        String sampleHcCity = sample.replace("高雄市","新竹市").replace("前鎮區","東區");
+        check("address single-char stem no match", findV.invoke(null, new JSONObject(sampleHcCity), (Object)new String[]{"新竹市東大路"})==null);
+        Method enT = Cwa.class.getDeclaredMethod("englishTownship", String.class); enT.setAccessible(true);
+        check("english zhubei", "竹北市".equals(enT.invoke(null,"Zhubei City")));
+        check("english chupei variant", "竹北市".equals(enT.invoke(null,"Chupei")));
+        check("english chungli variant", "中壢區".equals(enT.invoke(null,"Chungli District")));
+        check("english unknown null", enT.invoke(null,"Nowhere City")==null);
+        Method hav = Cwa.class.getDeclaredMethod("haversineKm", double.class,double.class,double.class,double.class); hav.setAccessible(true);
+        double dKm = (Double) hav.invoke(null, 24.8158,121.0282,24.838,121.012);
+        check("haversine zhubei ~3km", dKm > 2.0 && dKm < 4.5);
         System.out.println(pass+" passed, "+fail+" failed");
         if (fail>0) System.exit(1);
     }

@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "1.15",
-  "apkUrl": "https://github.com/anson29liu/world-clock-flip/releases/download/v1.15/WorldClockFlip.apk",
-  "sha256": "c8b112ee2991d17bc6a221fa6aca0fdab44a5fb5b9bf6b49e7065623bfa5882e",
-  "releaseNotes": "v1.15：CWA 天氣自填金鑰（台灣限定 Taiwan only）— 填入免費中央氣象署授權碼後，在台灣本地天氣改用鄉鎮預報（逐3小時）；未填/出國/失敗自動 Open-Meteo，金鑰只存手機，widget 加來源小標。CWA weather with your own free key (Taiwan only); falls back to Open-Meteo elsewhere."
+  "versionCode": 17,
+  "versionName": "1.16",
+  "apkUrl": "https://github.com/anson29liu/world-clock-flip/releases/download/v1.16/WorldClockFlip.apk",
+  "sha256": "aa179c40e9a3c87a90b81e3186a9fad1bfb3d28ebf41e9b3029f3ec8832d43bd",
+  "releaseNotes": "v1.16：修復竹北等地 CWA 鄉鎮匹配失敗（Geocoder 英文地名/鄰近縣市誤判）— 名稱匹配失敗改座標最近鄉鎮（8km 門檻內，同縣市優先、跨縣市須明顯較近），Test 顯示匹配縣市鄉鎮。Fix CWA township matching (e.g. Zhubei) via nearest-township fallback within 8 km. 新 App icon：翻頁鐘＋手繪太陽。New app icon."
 }
